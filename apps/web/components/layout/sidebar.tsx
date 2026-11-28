@@ -20,6 +20,7 @@ import {
     BarChart3
 } from "lucide-react"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+import { NotificationBell } from "@/components/layout/notification-bell"
 
 function UserCard() {
     const { data: session } = useSession()
@@ -112,18 +113,21 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
         <div className={cn("pb-6 h-full bg-[#09090b] text-zinc-100 border-r border-white/[0.07]", className)}>
             <div className="space-y-4 py-4 flex flex-col h-full">
                 <div className="px-4 py-2">
-                    <Link href="/dashboard" onClick={onNavigate} className="flex items-center gap-2.5 pl-1 mb-7">
-                        <Image
-                            src="/logo.png"
-                            alt="Learnaxia Logo"
-                            width={40}
-                            height={40}
-                            className="h-9 w-9 object-contain shrink-0"
-                        />
-                        <span className="text-lg font-bold tracking-tight text-zinc-100">
-                            Learnaxia
-                        </span>
-                    </Link>
+                    <div className="flex items-center justify-between pl-1 mb-7">
+                        <Link href="/dashboard" onClick={onNavigate} className="flex items-center gap-2.5">
+                            <Image
+                                src="/logo.png"
+                                alt="Learnaxia Logo"
+                                width={40}
+                                height={40}
+                                className="h-9 w-9 object-contain shrink-0"
+                            />
+                            <span className="text-lg font-bold tracking-tight text-zinc-100">
+                                Learnaxia
+                            </span>
+                        </Link>
+                        <NotificationBell />
+                    </div>
 
                     {/* Atölye CTA */}
                     <div className="mb-6">

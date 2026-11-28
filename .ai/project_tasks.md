@@ -10,4 +10,5 @@
 - [x] Establish & Expand Mobile Jest Test Infrastructure (`api.test.ts`, `auth-schema.test.ts`, `shared-content-utils.test.ts`, `offline-storage.test.ts`, `token-economy.test.ts`)
 - [x] Implement Free-Education AI Token Economy (`TokenService` atomic ledger, AdMob SSV ECDSA verification, `react-native-google-mobile-ads@14`, Web & Mobile wallet UI, Free-Mission `/pricing` realignment)
 - [x] Wire Global `NetInfo` Auto-Sync, Mobile Dead-Letter Retry UI, Admin User Actions (`/api/admin/users/[id]`), and Redirect Duplicate Collection Create Route
+- [x] Complete Full System Audit Fixes (`officeparser.parseOfficeAsync`, mobile `.docx` MIME fallback, Web Audio Pomodoro chime, `qwen/qwen3.8-27b` active Groq defaults, `sendPasswordResetEmail` `MAIL_FROM` + Resend error checks, live `/admin/system` & `/admin` telemetry, rule-compliant `seedTestDataAction`, Web Learning Journey upload, Mobile item image picker, and Web Notification Bell + Mobile Daily Study Reminder)
 - [ ] Configure Production AdMob Console IDs & Run Real Hardware / Auth'lu E2E Smoke Verification (Next Phase)

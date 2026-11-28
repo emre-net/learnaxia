@@ -12,8 +12,9 @@ test.describe('Accessibility Basics', () => {
     test('login page has accessible form elements', async ({ page }) => {
         await page.goto('/login', { waitUntil: 'domcontentloaded' });
 
-        // All buttons should have accessible text
+        // Wait for Suspense-wrapped AuthForm client hydration to render form buttons
         const buttons = page.getByRole('button');
+        await expect(buttons.first()).toBeVisible({ timeout: 10000 });
         const count = await buttons.count();
         expect(count).toBeGreaterThan(0);
 

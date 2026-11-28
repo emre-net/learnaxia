@@ -105,3 +105,50 @@ export async function sendContactEmail(name: string, email: string, message: str
     return null;
   }
 }
+
+export async function sendPasswordResetEmail(
+  email: string,
+  resetUrl: string,
+  recipientName?: string | null
+) {
+  console.log(`[Mail] Sending password reset email to: ${email}`);
+
+  const response = await getResend().emails.send({
+    from: process.env.MAIL_FROM || "Learnaxia <no-reply@learnaxia.com>",
+    to: email,
+    subject: "Learnaxia Şifre Sıfırlama Talebi",
+    text: `Merhaba ${recipientName || "Değerli Kullanıcı"}, şifrenizi sıfırlamak için şu bağlantıya tıklayın (1 saat geçerli): ${resetUrl}`,
+    html: `
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; background: #09090b; color: #f4f4f5; border-radius: 16px; border: 1px solid #27272a; overflow: hidden;">
+  <div style="background: linear-gradient(135deg, #0284c7, #6366f1); padding: 32px; text-align: center;">
+    <h1 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px; color: #f4f4f5;">Learnaxia</h1>
+    <p style="margin: 8px 0 0; opacity: 0.9; font-size: 14px; color: #e4e4e7;">Şifre Sıfırlama Talebi</p>
+  </div>
+  <div style="padding: 32px;">
+    <p style="margin: 0 0 16px; font-size: 16px;">Merhaba ${recipientName || "Değerli Kullanıcı"},</p>
+    <p style="margin: 0 0 24px; color: #a1a1aa; line-height: 1.6;">
+      Hesabınız için şifre sıfırlama talebinde bulundunuz. Aşağıdaki butona tıklayarak yeni şifrenizi belirleyebilirsiniz:
+    </p>
+    <a href="${resetUrl}"
+       style="display: inline-block; background: #38bdf8; color: #09090b; text-decoration: none; padding: 14px 28px; border-radius: 12px; font-weight: 700; font-size: 15px;">
+      Şifremi Sıfırla
+    </a>
+    <p style="margin: 24px 0 0; color: #71717a; font-size: 13px; line-height: 1.6;">
+      Bu bağlantı <strong>1 saat</strong> geçerlidir. Eğer bu talebi siz yapmadıysanız bu e-postayı görmezden gelebilirsiniz.
+    </p>
+    <p style="margin: 8px 0 0; color: #52525b; font-size: 12px;">
+      Bağlantı çalışmıyorsa bu URL'yi tarayıcınıza yapıştırın:<br />
+      <span style="color: #38bdf8; word-break: break-all;">${resetUrl}</span>
+    </p>
+  </div>
+</div>
+    `,
+  });
+
+  if (response.error) {
+    console.error("[Mail] Resend Password Reset Error:", response.error);
+    throw new Error(response.error.message || "Şifre sıfırlama e-postası gönderilemedi.");
+  }
+
+  return response.data;
+}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, Modal, Dimensions, StyleSheet } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { t } from '@learnaxia/shared';
 import { useLanguage } from '@/hooks/use-language';
 
@@ -21,6 +22,7 @@ export function FocusWidget() {
                     if (activeTab === 'POMODORO') {
                         if (s <= 1) {
                             setIsRunning(false);
+                            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
                             return 0;
                         }
                         return s - 1;

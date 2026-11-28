@@ -1,5 +1,6 @@
 import { Sidebar, MobileSidebar } from "@/components/layout/sidebar"
 import { UserNav } from "@/components/layout/user-nav"
+import { NotificationBell } from "@/components/layout/notification-bell"
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav"
 import { GuestDataSyncTrigger } from "@/components/auth/guest-data-sync-trigger"
 import Link from "next/link"
@@ -26,7 +27,8 @@ export default function DashboardLayout({
                         <Link href="/dashboard" className="font-bold text-base tracking-tight text-zinc-100">
                             Learnaxia
                         </Link>
-                        <div className="ml-auto">
+                        <div className="ml-auto flex items-center gap-1.5">
+                            <NotificationBell />
                             <UserNav />
                         </div>
                     </div>

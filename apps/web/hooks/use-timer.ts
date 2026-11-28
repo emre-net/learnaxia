@@ -3,6 +3,35 @@ import { useSettingsStore } from '@/stores/settings-store';
 
 export type TimerMode = 'COUNTDOWN' | 'STOPWATCH';
 
+function playCompletionChime() {
+    if (typeof window === 'undefined') return;
+    try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const freqs = [523.25, 659.25];
+        freqs.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+            gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.14 + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.65);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.14);
+            osc.stop(now + idx * 0.14 + 0.7);
+        });
+        setTimeout(() => {
+            ctx.close().catch(() => {});
+        }, 1200);
+    } catch {
+        // Ignore browser audio autoplay restrictions cleanly
+    }
+}
+
 interface UseTimerProps {
     initialMode?: TimerMode;
     initialSeconds?: number;
@@ -59,11 +88,7 @@ export function useTimer({
                         if (interval) clearInterval(interval);
 
                         if (playSound) {
-                            try {
-                                const audio = new Audio('/sounds/bell.mp3');
-                                audio.volume = 0.5;
-                                audio.play().catch(() => { });
-                            } catch (e) { }
+                            playCompletionChime();
                         }
 
                         if (onExpire) setTimeout(onExpire, 0);

@@ -13,6 +13,9 @@ import { TokenWalletProvider } from '@/hooks/use-token-wallet';
 import { AnimatedSplash } from '@/components/ui/animated-splash';
 import api from '@/lib/api';
 import { OfflineStorageService } from '@/services/offline-storage.service';
+import { ensureNotificationHandler, syncDailyStudyReminder } from '@/services/study-reminder.service';
+
+ensureNotificationHandler();
 
 export const unstable_settings = {
   initialRouteName: 'index',
@@ -57,6 +60,18 @@ function OfflineSyncObserver() {
       appSub.remove();
     };
   }, [user?.id]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const lang = user.language === 'en' ? 'en' : 'tr';
+    api
+      .get('/user/settings')
+      .then((res) => {
+        const enabled = res.data?.moduleNotifications ?? true;
+        return syncDailyStudyReminder(Boolean(enabled), lang, false);
+      })
+      .catch(() => {});
+  }, [user?.id, user?.language]);
 
   return null;
 }

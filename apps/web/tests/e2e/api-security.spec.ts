@@ -116,4 +116,9 @@ test.describe('API Security', () => {
         expect(postRes.status()).toBe(403);
     });
 
+    test('notifications endpoint requires auth (GET)', async ({ request }) => {
+        const res = await request.get('http://localhost:3000/api/notifications');
+        expect(res.status()).toBe(401);
+    });
+
 });

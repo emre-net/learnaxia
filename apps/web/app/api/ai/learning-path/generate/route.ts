@@ -5,15 +5,27 @@ import prisma from '@/lib/prisma';
 import { AIService } from '@/domains/ai/ai.service';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { InsufficientTokensError, insufficientTokensResponse, withTokenCharge } from '@/domains/token/token.service';
+import { z } from 'zod';
+
+const GeneratePathSchema = z.object({
+    topic: z.string().trim().min(2, 'Konu en az 2 karakter olmalıdır.').max(200),
+    goal: z.string().trim().max(1000).optional(),
+    depth: z.enum(['shallow', 'standard', 'deep']).optional().default('standard'),
+    sourceContent: z.string().trim().max(18000).optional(),
+});
 
 export async function POST(req: Request) {
     try {
-        const body = await req.json();
-        const { topic, goal, depth = 'standard' } = body;
-
-        if (!topic) {
-            return NextResponse.json({ error: 'Topic is required' }, { status: 400 });
+        const rawBody = await req.json();
+        const parsed = GeneratePathSchema.safeParse(rawBody);
+        if (!parsed.success) {
+            return NextResponse.json(
+                { error: parsed.error.issues[0]?.message || 'Topic is required' },
+                { status: 400 }
+            );
         }
+
+        const { topic, goal, depth, sourceContent } = parsed.data;
 
         let userId: string | undefined;
         const mobileUser = await getMobileUser(req);
@@ -26,7 +38,6 @@ export async function POST(req: Request) {
             }
         }
 
-        // Auth zorunlu
         if (!userId) {
             return NextResponse.json({ error: 'Bu özelliği kullanmak için giriş yapmalısınız.' }, { status: 401 });
         }
@@ -42,7 +53,7 @@ export async function POST(req: Request) {
         }
 
         let userLang = "tr";
-        const user = await prisma.user.findUnique({ where: { id: userId } });
+        const user = await prisma.user.findUnique({ where: { id: userId }, select: { language: true } });
         if (user?.language) userLang = user.language;
 
         const validation = await AIService.validateTopic(topic, userLang);
@@ -52,12 +63,16 @@ export async function POST(req: Request) {
             }, { status: 400 });
         }
 
-        // 1. Execute Syllabus Generation via AI
+        const combinedGoal = sourceContent
+            ? `${goal || 'Belge içeriğini adım adım öğrenmek'}\n\nKAYNAK BELGE İÇERİĞİ:\n${sourceContent.slice(0, 12000)}`
+            : (goal || '');
+
+        // Execute Syllabus Generation via AI with atomic token charge + refund on failure
         const { result: syllabus, wallet } = await withTokenCharge(
             userId,
             "AI_JOURNEY_SYLLABUS",
-            () => AIService.generateSyllabus(topic, goal || '', depth, userLang),
-            { topic: String(topic).slice(0, 80), depth }
+            () => AIService.generateSyllabus(topic, combinedGoal, depth, userLang),
+            { topic: topic.slice(0, 80), depth, hasSource: Boolean(sourceContent) }
         );
 
         return NextResponse.json({

@@ -1,16 +1,9 @@
 import { auth } from "@/auth";
 import { getMobileUser } from "@/lib/auth/mobile-jwt";
-import { extractTextFromFile } from "@/lib/file/extractor";
+import { extractTextFromFile, resolveAllowedDocumentMime } from "@/lib/file/extractor";
 import { NextResponse } from "next/server";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-
-const ALLOWED_TYPES = [
-    "application/pdf",
-    "text/plain",
-    "application/vnd.openxmlformats-officedocument.presentationml.presentation", // .pptx
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"   // .docx
-];
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -33,13 +26,14 @@ export async function POST(req: Request) {
         }
 
         const formData = await req.formData();
-        const file = formData.get("file") as File;
+        const file = formData.get("file") as File | null;
 
         if (!file) {
             return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
         }
 
-        if (!ALLOWED_TYPES.includes(file.type)) {
+        const resolvedMime = resolveAllowedDocumentMime(file.type, file.name);
+        if (!resolvedMime) {
             return NextResponse.json({ error: "Geçersiz dosya türü. Desteklenenler: PDF, TXT, PPTX, DOCX." }, { status: 400 });
         }
 
@@ -50,7 +44,7 @@ export async function POST(req: Request) {
         const arrayBuffer = await file.arrayBuffer();
         const buffer = Buffer.from(arrayBuffer);
 
-        const text = await extractTextFromFile(buffer, file.type);
+        const text = await extractTextFromFile(buffer, resolvedMime);
 
         return NextResponse.json({ text });
 

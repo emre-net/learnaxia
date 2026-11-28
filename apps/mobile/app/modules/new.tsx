@@ -2,13 +2,14 @@ import React, { useState, useEffect } from 'react';
 import {
     View, Text, TextInput, TouchableOpacity,
     KeyboardAvoidingView, Platform, ScrollView,
-    Alert, StatusBar, StyleSheet, Modal, FlatList
+    Alert, StatusBar, StyleSheet, Modal, FlatList, Image
 } from 'react-native';
 import { Screen } from '@/components/ui/screen';
 import { BrandLoader } from '@/components/ui/brand-loader';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
 import api from '@/lib/api';
 import { useTokenWallet } from '@/hooks/use-token-wallet';
 import { TokenWalletBanner } from '@/components/tokens/token-wallet-banner';
@@ -24,6 +25,7 @@ export type QuestionType = 'FLASHCARD' | 'MC' | 'TRUE_FALSE' | 'GAP';
 interface NewItem {
     id: string;
     existingId?: string;
+    image?: string;
     front: string;
     back: string;
     mcQuestion: string;
@@ -143,6 +145,7 @@ export default function NewModuleScreen() {
                         const c = it.content || {};
                         const base = createDefaultItem();
                         base.existingId = it.id;
+                        base.image = typeof (c.image || c.imageUrl) === 'string' ? (c.image || c.imageUrl) : undefined;
                         if (modType === 'FLASHCARD') {
                             base.front = String(c.front || c.question || '');
                             base.back = String(c.back || c.answer || '');
@@ -266,6 +269,36 @@ export default function NewModuleScreen() {
         setItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...updates } : item)));
     };
 
+    const handlePickItemImage = async (itemId: string) => {
+        try {
+            const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+            if (!perm.granted) {
+                Alert.alert('İzin Gerekli', 'Kart görseli eklemek için galeri iznine ihtiyacımız var.');
+                return;
+            }
+            const result = await ImagePicker.launchImageLibraryAsync({
+                mediaTypes: ['images'],
+                allowsEditing: true,
+                quality: 0.45,
+                base64: true,
+            });
+            if (result.canceled || !result.assets?.[0]) return;
+            const asset = result.assets[0];
+            if (asset.base64) {
+                const mime = asset.mimeType || 'image/jpeg';
+                const dataUri = `data:${mime};base64,${asset.base64}`;
+                if (dataUri.length > 750_000) {
+                    Alert.alert('Görsel Büyük', 'Lütfen daha küçük bir görsel seçin veya kırpın.');
+                    return;
+                }
+                updateItem(itemId, { image: dataUri });
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            }
+        } catch {
+            Alert.alert('Hata', 'Görsel seçilemedi.');
+        }
+    };
+
     const updateMCOption = (itemId: string, optionIndex: number, text: string) => {
         setItems((prev) =>
             prev.map((item) => {
@@ -309,6 +342,7 @@ export default function NewModuleScreen() {
                         back: item.back.trim(),
                         question: item.front.trim(),
                         answer: item.back.trim(),
+                        image: item.image || undefined,
                     },
                 });
             } else if (moduleType === 'MC') {
@@ -332,6 +366,7 @@ export default function NewModuleScreen() {
                         answer: correctVal,
                         correctAnswer: correctVal,
                         explanation: item.mcExplanation.trim() || undefined,
+                        image: item.image || undefined,
                     },
                 });
             } else if (moduleType === 'TRUE_FALSE') {
@@ -350,6 +385,7 @@ export default function NewModuleScreen() {
                         answer: item.tfCorrect ? 'True' : 'False',
                         correctAnswer: item.tfCorrect,
                         explanation: item.tfExplanation.trim() || undefined,
+                        image: item.image || undefined,
                     },
                 });
             } else if (moduleType === 'GAP') {
@@ -376,6 +412,7 @@ export default function NewModuleScreen() {
                         answers: matches,
                         correctAnswer: matches[0],
                         explanation: item.gapExplanation.trim() || undefined,
+                        image: item.image || undefined,
                     },
                 });
             }
@@ -676,6 +713,37 @@ export default function NewModuleScreen() {
                             </View>
 
                             <View style={styles.cardBody}>
+                                <View style={styles.itemImageToolbar}>
+                                    <TouchableOpacity
+                                        onPress={() => handlePickItemImage(item.id)}
+                                        disabled={saving}
+                                        style={styles.itemImageActionBtn}
+                                    >
+                                        <Ionicons name="image-outline" size={14} color="#38BDF8" />
+                                        <Text style={styles.itemImageActionText}>
+                                            {item.image ? 'Görseli Değiştir' : 'Görsel Ekle (Opsiyonel)'}
+                                        </Text>
+                                    </TouchableOpacity>
+                                    {item.image ? (
+                                        <TouchableOpacity
+                                            onPress={() => updateItem(item.id, { image: undefined })}
+                                            disabled={saving}
+                                            style={styles.itemImageRemoveBtn}
+                                        >
+                                            <Text style={styles.itemImageRemoveText}>Kaldır</Text>
+                                        </TouchableOpacity>
+                                    ) : null}
+                                </View>
+                                {item.image ? (
+                                    <View style={styles.itemImagePreviewWrap}>
+                                        <Image
+                                            source={{ uri: item.image }}
+                                            style={styles.itemImagePreview}
+                                            resizeMode="contain"
+                                        />
+                                    </View>
+                                ) : null}
+
                                 {moduleType === 'FLASHCARD' && (
                                     <>
                                         <Text style={styles.fieldLabel}>Ön Yüz (Soru / Kavram)</Text>
@@ -1117,4 +1185,23 @@ const styles = StyleSheet.create({
     },
     aiModeBannerTitle: { fontSize: 13, fontWeight: '700', color: '#C084FC', marginBottom: 2 },
     aiModeBannerDesc: { fontSize: 12, color: '#D4D4D8', lineHeight: 16 },
+    itemImageToolbar: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10,
+    },
+    itemImageActionBtn: {
+        flexDirection: 'row', alignItems: 'center', gap: 6,
+        backgroundColor: 'rgba(56, 189, 248, 0.08)', borderWidth: 1, borderColor: 'rgba(56, 189, 248, 0.25)',
+        paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10,
+    },
+    itemImageActionText: { color: '#38BDF8', fontSize: 12, fontWeight: '600' },
+    itemImageRemoveBtn: {
+        paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10,
+        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    },
+    itemImageRemoveText: { color: '#F87171', fontSize: 12, fontWeight: '600' },
+    itemImagePreviewWrap: {
+        backgroundColor: '#09090B', borderRadius: 12, borderWidth: 1, borderColor: '#27272A',
+        padding: 8, marginBottom: 12, alignItems: 'center',
+    },
+    itemImagePreview: { width: '100%', height: 130, borderRadius: 8 },
 });

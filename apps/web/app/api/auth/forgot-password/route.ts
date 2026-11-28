@@ -1,17 +1,14 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { randomBytes } from "crypto";
-import { Resend } from "resend";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { sendPasswordResetEmail } from "@/lib/mail";
 
 export async function POST(req: Request) {
     try {
-        // Resend initialized here (runtime) so build doesn't throw when key is missing
-        const resend = new Resend(process.env.RESEND_API_KEY);
-
         const ip = req.headers.get('x-forwarded-for') || 'unknown';
 
-        // H3: Rate limit — IP başına dakikada 3 istek
+        // Rate limit — IP başına dakikada 3 istek
         const ipLimit = await checkRateLimit({
             key: `forgot-pw:${ip}`,
             limit: 3,
@@ -54,23 +51,10 @@ export async function POST(req: Request) {
             }
         });
 
-        // Email gönderimi
-        const resetUrl = `${process.env.NEXTAUTH_URL || "https://learnaxia.com"}/auth/reset-password?token=${token}`;
+        const baseUrl = process.env.NEXTAUTH_URL || process.env.AUTH_URL || "https://learnaxia.com";
+        const resetUrl = `${baseUrl}/auth/reset-password?token=${token}`;
 
-        await resend.emails.send({
-            from: "Learnaxia <noreply@learnaxia.com>",
-            to: email,
-            subject: "Learnaxia Şifre Sıfırlama Talebi",
-            html: `
-                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-                    <h2 style="color: #4F46E5;">Şifre Sıfırlama Talebi</h2>
-                    <p>Merhaba ${user.name || (user as any).handle || ""},</p>
-                    <p>Hesabınızın şifresini sıfırlamak için bir talep aldık. Aşağıdaki butona tıklayarak yeni şifrenizi belirleyebilirsiniz:</p>
-                    <a href="${resetUrl}" style="display: inline-block; padding: 12px 24px; background-color: #4F46E5; color: white; text-decoration: none; border-radius: 6px; margin: 20px 0;">Şifremi Sıfırla</a>
-                    <p style="color: #666; font-size: 14px;">Bu talebi siz yapmadıysanız, bu e-postayı dikkate almayabilirsiniz. Bağlantı 1 saat boyunca geçerlidir.</p>
-                </div>
-            `
-        });
+        await sendPasswordResetEmail(user.email, resetUrl, user.name || user.handle);
 
         return NextResponse.json({ success: "Şifre sıfırlama bağlantısı e-posta adresinize gönderildi!" });
     } catch (error: any) {

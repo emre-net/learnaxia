@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { BookOpen, Sparkles, BrainCircuit, UploadCloud, CheckCircle2, XCircle, Plus, Minus, Settings2, Zap, ArrowRight, Target } from "lucide-react"
+import { BookOpen, Sparkles, BrainCircuit, UploadCloud, CheckCircle2, XCircle, Plus, Minus, Settings2, Zap, ArrowRight, Target, FileText } from "lucide-react"
 import { BrandLoader } from "@/components/ui/brand-loader"
 
 import { useToast } from "@/components/ui/use-toast"
@@ -12,7 +12,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { useTranslation } from "@/lib/i18n/i18n"
 import { TokenWalletCard } from "@/components/tokens/token-wallet-card"
 import {
     Select,
@@ -30,10 +29,11 @@ interface SyllabusItem {
 
 export default function CreateLearningPlanPage() {
     const router = useRouter()
-    const { t } = useTranslation()
     const { toast } = useToast()
+    const fileInputRef = useRef<HTMLInputElement>(null)
 
     const [isLoading, setIsLoading] = useState(false)
+    const [isExtracting, setIsExtracting] = useState(false)
     const [step, setStep] = useState<"input" | "generating" | "review">("input")
     const [errorMsg, setErrorMsg] = useState("")
 
@@ -41,9 +41,56 @@ export default function CreateLearningPlanPage() {
     const [topic, setTopic] = useState("")
     const [goal, setGoal] = useState("")
     const [depth, setDepth] = useState<"shallow" | "standard" | "deep">("standard")
+    const [sourceContent, setSourceContent] = useState("")
+    const [uploadedFileName, setUploadedFileName] = useState("")
 
     // Generated Syllabus
     const [syllabus, setSyllabus] = useState<SyllabusItem[]>([])
+
+    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0]
+        if (!file) return
+
+        setIsExtracting(true)
+        setErrorMsg("")
+
+        const formData = new FormData()
+        formData.append("file", file)
+
+        try {
+            const res = await fetch("/api/file/extract", {
+                method: "POST",
+                body: formData,
+            })
+            const data = await res.json()
+            if (!res.ok) {
+                throw new Error(data.error || "Belge içeriği okunamadı.")
+            }
+
+            const extractedText = String(data.text || "").slice(0, 18000)
+            setSourceContent(extractedText)
+            setUploadedFileName(file.name)
+
+            if (!topic.trim()) {
+                const cleanName = file.name.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ").trim()
+                if (cleanName.length >= 2) {
+                    setTopic(cleanName)
+                }
+            }
+
+            toast({
+                title: "Belge Hazır",
+                description: `${file.name} (${extractedText.length} karakter) müfredat kaynağı olarak eklendi.`,
+            })
+        } catch (err: unknown) {
+            const message = err instanceof Error ? err.message : "Dosya işlenemedi."
+            setErrorMsg(message)
+            toast({ title: "Hata", description: message, variant: "destructive" })
+        } finally {
+            setIsExtracting(false)
+            e.target.value = ""
+        }
+    }
 
     const handleGenerate = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -61,7 +108,12 @@ export default function CreateLearningPlanPage() {
             const res = await fetch("/api/ai/learning-path/generate", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ topic, goal, depth })
+                body: JSON.stringify({
+                    topic,
+                    goal,
+                    depth,
+                    sourceContent: sourceContent || undefined,
+                })
             })
 
             const textResponse = await res.text();
@@ -69,8 +121,7 @@ export default function CreateLearningPlanPage() {
 
             try {
                 data = JSON.parse(textResponse);
-            } catch (err) {
-                console.error("Non-JSON Response received:", textResponse);
+            } catch {
                 throw new Error("Sunucu geçersiz bir format gönderdi. Lütfen tekrar deneyin.");
             }
 
@@ -85,7 +136,6 @@ export default function CreateLearningPlanPage() {
                 throw new Error("Yapay zeka herhangi bir müfredat döndürmedi.")
             }
         } catch (error: unknown) {
-            console.error(error)
             const msg = error instanceof Error ? error.message : "Beklenmeyen bir hata oluştu."
             setErrorMsg(msg)
             setStep("input")
@@ -131,7 +181,6 @@ export default function CreateLearningPlanPage() {
                 });
             }
         } catch (error: any) {
-            console.error(error);
             setErrorMsg(error.message || "Müfredat güncellenirken bir hata oluştu.");
             toast({
                 title: "Hata",
@@ -167,8 +216,7 @@ export default function CreateLearningPlanPage() {
 
             try {
                 data = JSON.parse(textResponse);
-            } catch (err) {
-                console.error("Non-JSON API start Response:", textResponse);
+            } catch {
                 const snippet = textResponse.substring(0, 150) + "...";
                 throw new Error(`Sunucu işleminizi başlatamadı. Dönen Yanıt: ${snippet}`);
             }
@@ -184,42 +232,32 @@ export default function CreateLearningPlanPage() {
             }
 
         } catch (error: any) {
-            console.error(error);
             setErrorMsg(error.message || "Beklenmeyen bir hata oluştu.");
             setIsLoading(false);
         }
     };
 
     return (
-        <div className="relative min-h-[calc(100vh-80px)] w-full py-12 px-4 sm:px-6 lg:px-8 flex flex-col items-center">
-            {/* Ambient Background Effects */}
-            <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-purple-500/10 dark:bg-purple-600/10 rounded-full blur-[120px] mix-blend-screen" />
-                <div className="absolute bottom-1/4 right-1/4 w-[600px] h-[600px] bg-indigo-500/10 dark:bg-indigo-600/10 rounded-full blur-[140px] mix-blend-screen" />
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-emerald-500/5 dark:bg-emerald-500/5 rounded-full blur-[160px] mix-blend-screen" />
-            </div>
-
-            <div className="relative z-10 w-full max-w-3xl flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-8 duration-700">
+        <div className="relative min-h-[calc(100vh-80px)] w-full py-10 px-4 sm:px-6 lg:px-8 flex flex-col items-center">
+            <div className="relative z-10 w-full max-w-3xl flex flex-col gap-7 animate-in fade-in slide-in-from-bottom-6 duration-500">
                 {/* Header Section */}
-                <div className="text-center space-y-4">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-500 dark:bg-indigo-500/20 dark:text-indigo-300 ring-1 ring-indigo-500/20 mb-4 transition-all hover:ring-indigo-500/40 cursor-default">
+                <div className="text-center space-y-3">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 mb-2">
                         <Sparkles className="w-4 h-4" />
-                        <span className="text-xs font-semibold tracking-wider uppercase">Yapay Zeka Destekli Öğrenim</span>
+                        <span className="text-xs font-semibold">Yapay Zeka Öğrenme Rotası</span>
                     </div>
-                    <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500">
-                            Yeni Bir Şeyler
-                        </span> Öğrenin.
+                    <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-zinc-100">
+                        <span className="text-sky-400">Yeni Bir Şeyler</span> Öğrenin
                     </h1>
-                    <p className="text-lg text-slate-600 dark:text-slate-400 max-w-xl mx-auto leading-relaxed">
-                        Öğrenmek istediğiniz konuyu ve hedefinizi belirtin, sizin için anında adım adım, vizyoner bir müfredat oluşturalım.
+                    <p className="text-base text-zinc-400 max-w-xl mx-auto leading-relaxed">
+                        Konu başlığı yazın veya belgenizi yükleyin; sizin için adım adım etkileşimli bir müfredat oluşturalım.
                     </p>
                 </div>
 
                 <TokenWalletCard compact refreshSignal={syllabus.length} />
 
                 {errorMsg && (
-                    <Alert variant="destructive" className="bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400 backdrop-blur-md rounded-2xl">
+                    <Alert variant="destructive" className="bg-rose-500/10 border-rose-500/30 text-rose-300 rounded-2xl">
                         <XCircle className="h-5 w-5" />
                         <AlertTitle className="font-semibold">Bir sorun oluştu</AlertTitle>
                         <AlertDescription>{errorMsg}</AlertDescription>
@@ -227,205 +265,231 @@ export default function CreateLearningPlanPage() {
                 )}
 
                 {/* Main Card */}
-                <Card className="rounded-3xl border-slate-200/50 dark:border-white/10 bg-white/70 dark:bg-slate-900/60 backdrop-blur-2xl shadow-2xl shadow-indigo-500/5 overflow-hidden">
-
+                <Card className="rounded-3xl border border-white/[0.08] bg-[#121215] shadow-2xl overflow-hidden">
                     {step === "input" && (
-                        <div className="animate-in fade-in zoom-in-95 duration-500">
-                            <form onSubmit={handleGenerate}>
-                                <CardContent className="p-8 space-y-8">
-                                    <div className="space-y-3">
-                                        <Label htmlFor="topic" className="text-base font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                                            <Target className="w-4 h-4 text-indigo-500" /> Neyi Öğrenmek İstiyorsunuz?
-                                        </Label>
-                                        <Input
-                                            id="topic"
-                                            value={topic}
-                                            onChange={(e) => setTopic(e.target.value)}
-                                            placeholder="Örn: Kuantum Fiziği, Roma İmparatorluğu Tarihi, Next.js..."
-                                            required
-                                            className="h-14 text-lg bg-slate-50 dark:bg-slate-950/50 border-slate-200 dark:border-slate-800 rounded-xl focus-visible:ring-indigo-500/50 focus-visible:border-indigo-500 transition-all placeholder:text-slate-400"
-                                        />
-                                    </div>
-
-                                    <div className="space-y-3">
-                                        <Label htmlFor="goal" className="text-base font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                                            <BookOpen className="w-4 h-4 text-purple-500" /> Kişisel Hedefiniz Nedir?
-                                        </Label>
-                                        <Textarea
-                                            id="goal"
-                                            value={goal}
-                                            onChange={(e) => setGoal(e.target.value)}
-                                            placeholder="Örn: Bu konuda uzmanlaşmak ve kendi projelerimde kullanmak istiyorum..."
-                                            className="min-h-[100px] resize-none bg-slate-50 dark:bg-slate-950/50 border-slate-200 dark:border-slate-800 rounded-xl focus-visible:ring-purple-500/50 focus-visible:border-purple-500 transition-all placeholder:text-slate-400"
-                                        />
-                                    </div>
-
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                        <div className="space-y-3">
-                                            <Label className="text-base font-semibold text-slate-700 dark:text-slate-300">Öğrenme Derinliği</Label>
-                                            <Select value={depth} onValueChange={(val: "shallow" | "standard" | "deep") => setDepth(val)}>
-                                                <SelectTrigger className="h-12 bg-slate-50 dark:bg-slate-950/50 border-slate-200 dark:border-slate-800 rounded-xl">
-                                                    <SelectValue placeholder="Standart" />
-                                                </SelectTrigger>
-                                                <SelectContent className="rounded-xl">
-                                                    <SelectItem value="shallow">⚡ Yüzeysel (Hızlı Bakış)</SelectItem>
-                                                    <SelectItem value="standard">📚 Standart (Dengeli)</SelectItem>
-                                                    <SelectItem value="deep">🔬 Derinlemesine (Kapsamlı)</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-                                    </div>
-
-                                    {/* Upload Area (Disabled visually for now) */}
-                                    {/* <div className="pt-6 border-t border-slate-200 dark:border-slate-800 border-dashed">
-                                        <div className="group relative border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-8 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-all cursor-pointer text-center">
-                                            <UploadCloud className="w-10 h-10 mx-auto text-slate-400 group-hover:text-indigo-500 transition-colors mb-3" />
-                                            <p className="text-sm font-medium text-slate-700 dark:text-slate-300">İçerik Yükle (İsteğe Bağlı)</p>
-                                            <p className="text-xs text-slate-500 mt-1">PDF, TXT, DOCX dosyaları desteklenir</p>
-                                        </div>
-                                    </div> */}
-                                </CardContent>
-                                <div className="p-8 pt-0 mt-4 relative z-20">
-                                    <Button
-                                        type="submit"
-                                        disabled={isLoading || !topic.trim()}
-                                        className="w-full h-14 rounded-2xl text-lg font-semibold text-white bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 hover:from-indigo-600 hover:via-purple-600 hover:to-pink-600 transition-all shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 group overflow-hidden relative"
-                                    >
-                                        <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-in-out" />
-                                        {isLoading ? (
-                                            <span className="flex items-center gap-2 relative z-10">
-                                                <BrandLoader size="sm"  /> Sihir Gerçekleşiyor...
-                                            </span>
-                                        ) : (
-                                            <span className="flex items-center gap-2 relative z-10">
-                                                <BrainCircuit className="w-5 h-5" /> Yapay Zeka ile Müfredat Oluştur
-                                            </span>
-                                        )}
-                                    </Button>
+                        <form onSubmit={handleGenerate}>
+                            <CardContent className="p-6 sm:p-8 space-y-6">
+                                <div className="space-y-2.5">
+                                    <Label htmlFor="topic" className="text-sm font-semibold text-zinc-300 flex items-center gap-2">
+                                        <Target className="w-4 h-4 text-sky-400" /> Neyi Öğrenmek İstiyorsunuz?
+                                    </Label>
+                                    <Input
+                                        id="topic"
+                                        value={topic}
+                                        onChange={(e) => setTopic(e.target.value)}
+                                        placeholder="Örn: Kuantum Fiziği, Roma İmparatorluğu Tarihi, Next.js..."
+                                        required
+                                        className="h-12 text-base bg-[#18181b] border-zinc-800 text-zinc-100 rounded-xl focus-visible:ring-sky-500/40 focus-visible:border-sky-400 placeholder:text-zinc-500"
+                                    />
                                 </div>
-                            </form>
-                        </div>
+
+                                <div className="space-y-2.5">
+                                    <Label htmlFor="goal" className="text-sm font-semibold text-zinc-300 flex items-center gap-2">
+                                        <BookOpen className="w-4 h-4 text-indigo-400" /> Kişisel Hedefiniz Nedir?
+                                    </Label>
+                                    <Textarea
+                                        id="goal"
+                                        value={goal}
+                                        onChange={(e) => setGoal(e.target.value)}
+                                        placeholder="Örn: Sınav öncesi temel kavramları pekiştirmek istiyorum..."
+                                        className="min-h-[96px] resize-none bg-[#18181b] border-zinc-800 text-zinc-100 rounded-xl focus-visible:ring-sky-500/40 focus-visible:border-sky-400 placeholder:text-zinc-500"
+                                    />
+                                </div>
+
+                                <div className="space-y-2.5">
+                                    <Label className="text-sm font-semibold text-zinc-300">Öğrenme Derinliği</Label>
+                                    <Select value={depth} onValueChange={(val: "shallow" | "standard" | "deep") => setDepth(val)}>
+                                        <SelectTrigger className="h-11 bg-[#18181b] border-zinc-800 text-zinc-100 rounded-xl">
+                                            <SelectValue placeholder="Standart" />
+                                        </SelectTrigger>
+                                        <SelectContent className="bg-[#18181b] border-zinc-800 text-zinc-100 rounded-xl">
+                                            <SelectItem value="shallow">⚡ Yüzeysel (Hızlı Bakış)</SelectItem>
+                                            <SelectItem value="standard">📚 Standart (Dengeli)</SelectItem>
+                                            <SelectItem value="deep">🔬 Derinlemesine (Kapsamlı)</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                {/* Document Upload Area */}
+                                <div className="pt-4 border-t border-white/[0.07]">
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        accept=".pdf,.txt,.docx,.pptx,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                                        onChange={handleFileUpload}
+                                        disabled={isExtracting}
+                                        className="hidden"
+                                    />
+                                    {uploadedFileName ? (
+                                        <div className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-[#18181b] border border-sky-500/30">
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <div className="h-9 w-9 rounded-xl bg-sky-500/15 flex items-center justify-center shrink-0">
+                                                    <FileText className="w-4.5 h-4.5 text-sky-400" />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-semibold text-zinc-100 truncate">{uploadedFileName}</p>
+                                                    <p className="text-xs text-zinc-400">{sourceContent.length} karakter çıkarıldı</p>
+                                                </div>
+                                            </div>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                className="text-zinc-400 hover:text-rose-400"
+                                                onClick={() => {
+                                                    setUploadedFileName("")
+                                                    setSourceContent("")
+                                                }}
+                                            >
+                                                Kaldır
+                                            </Button>
+                                        </div>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            disabled={isExtracting}
+                                            onClick={() => fileInputRef.current?.click()}
+                                            className="w-full group border-2 border-dashed border-zinc-800 hover:border-sky-500/40 rounded-2xl p-6 bg-[#18181b]/50 hover:bg-[#18181b] transition-all text-center cursor-pointer"
+                                        >
+                                            {isExtracting ? (
+                                                <div className="flex flex-col items-center gap-2">
+                                                    <BrandLoader size="sm" />
+                                                    <p className="text-sm font-medium text-zinc-300">Belge okunuyor...</p>
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    <UploadCloud className="w-8 h-8 mx-auto text-zinc-500 group-hover:text-sky-400 transition-colors mb-2" />
+                                                    <p className="text-sm font-medium text-zinc-200">Kaynak Belge Yükle (İsteğe Bağlı)</p>
+                                                    <p className="text-xs text-zinc-500 mt-1">PDF, TXT, DOCX, PPTX desteklenir</p>
+                                                </>
+                                            )}
+                                        </button>
+                                    )}
+                                </div>
+                            </CardContent>
+                            <div className="px-6 sm:px-8 pb-8 pt-2">
+                                <Button
+                                    type="submit"
+                                    disabled={isLoading || isExtracting || !topic.trim()}
+                                    className="w-full h-12 rounded-2xl text-base font-bold text-zinc-950 bg-sky-400 hover:bg-sky-300 transition-all"
+                                >
+                                    {isLoading ? (
+                                        <span className="flex items-center gap-2">
+                                            <BrandLoader size="sm" /> Sihir Gerçekleşiyor...
+                                        </span>
+                                    ) : (
+                                        <span className="flex items-center gap-2">
+                                            <BrainCircuit className="w-5 h-5" /> Yapay Zeka ile Müfredat Oluştur
+                                        </span>
+                                    )}
+                                </Button>
+                            </div>
+                        </form>
                     )}
 
                     {step === "generating" && (
-                        <CardContent className="p-16 flex flex-col items-center justify-center min-h-[400px] text-center animate-in fade-in duration-700">
-                            <div className="relative mb-8 group">
-                                <div className="absolute inset-0 bg-gradient-to-tr from-indigo-500 to-pink-500 rounded-full blur-[40px] opacity-40 animate-pulse" />
-                                <div className="relative w-24 h-24 bg-white dark:bg-slate-900 rounded-[2rem] shadow-2xl flex items-center justify-center border border-slate-100 dark:border-slate-800 rotate-3 transition-transform group-hover:rotate-6">
-                                    <BrainCircuit className="w-12 h-12 text-indigo-500" />
-                                </div>
-                                <div className="absolute -top-4 -right-4 w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center animate-bounce shadow-lg">
-                                    <Sparkles className="w-4 h-4 text-white" />
-                                </div>
+                        <CardContent className="p-16 flex flex-col items-center justify-center min-h-[380px] text-center">
+                            <div className="w-20 h-20 bg-[#18181b] rounded-3xl flex items-center justify-center border border-white/[0.08] mb-6">
+                                <BrainCircuit className="w-10 h-10 text-sky-400 animate-pulse" />
                             </div>
-                            <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-3">Bilgi Ağları Örülüyor...</h2>
-                            <p className="text-slate-500 dark:text-slate-400 max-w-sm">
-                                Gelişmiş yapay zeka modelimiz sizin için en uygun öğrenme yolculuğunu piyon piyon hesaplıyor. Lütfen bekleyin.
+                            <h2 className="text-2xl font-bold text-zinc-100 mb-2">Bilgi Ağları Örülüyor...</h2>
+                            <p className="text-zinc-400 max-w-sm text-sm">
+                                Yapay zeka modelimiz konuya uygun öğrenme rotanı adım adım hazırlıyor. Lütfen bekleyin.
                             </p>
                         </CardContent>
                     )}
 
                     {step === "review" && (
-                        <div className="animate-in fade-in slide-in-from-bottom-8 duration-700">
-                            <CardHeader className="p-8 pb-4 border-b border-slate-100 dark:border-slate-800/50 bg-slate-50/50 dark:bg-slate-950/20">
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                    <div className="flex items-start gap-4">
-                                        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
-                                            <CheckCircle2 className="w-6 h-6 text-white" />
-                                        </div>
-                                        <div>
-                                            <CardTitle className="text-2xl text-slate-900 dark:text-white">Müfredatınız Hazır</CardTitle>
-                                            <CardDescription className="text-base mt-1">İşte sizin için kişiselleştirilmiş öğrenme planı.</CardDescription>
-                                        </div>
+                        <div>
+                            <CardHeader className="p-6 sm:p-8 pb-4 border-b border-white/[0.08] bg-[#18181b]/40">
+                                <div className="flex items-start gap-4">
+                                    <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center shrink-0">
+                                        <CheckCircle2 className="w-6 h-6 text-emerald-400" />
+                                    </div>
+                                    <div>
+                                        <CardTitle className="text-2xl text-zinc-100">Müfredatınız Hazır</CardTitle>
+                                        <CardDescription className="text-zinc-400 mt-1">
+                                            İstediğiniz adımları düzenleyip hemen başlayabilirsiniz.
+                                        </CardDescription>
                                     </div>
                                 </div>
                             </CardHeader>
 
-                            <CardContent className="p-8 space-y-6">
+                            <CardContent className="p-6 sm:p-8 space-y-6">
                                 {/* AI Modifiers Tool Bar */}
-                                <div className="p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/50 inline-flex flex-wrap gap-1 shadow-inner border border-slate-200/50 dark:border-slate-700/50">
-                                    <Button variant="ghost" size="sm" onClick={() => handleDynamicAction('expand')} disabled={isLoading} className="rounded-xl hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm text-slate-600 dark:text-slate-300 font-medium h-9 px-4">
-                                        <Plus className="w-4 h-4 mr-2 text-indigo-500" /> Genişlet
+                                <div className="p-1 rounded-2xl bg-[#18181b] inline-flex flex-wrap gap-1 border border-white/[0.06]">
+                                    <Button variant="ghost" size="sm" onClick={() => handleDynamicAction('expand')} disabled={isLoading} className="rounded-xl text-zinc-300 hover:bg-zinc-800 h-9 px-4">
+                                        <Plus className="w-4 h-4 mr-2 text-sky-400" /> Genişlet
                                     </Button>
-                                    <Button variant="ghost" size="sm" onClick={() => handleDynamicAction('condense')} disabled={isLoading} className="rounded-xl hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm text-slate-600 dark:text-slate-300 font-medium h-9 px-4">
-                                        <Minus className="w-4 h-4 mr-2 text-pink-500" /> Kısalt
+                                    <Button variant="ghost" size="sm" onClick={() => handleDynamicAction('condense')} disabled={isLoading} className="rounded-xl text-zinc-300 hover:bg-zinc-800 h-9 px-4">
+                                        <Minus className="w-4 h-4 mr-2 text-rose-400" /> Kısalt
                                     </Button>
-                                    <Button variant="ghost" size="sm" onClick={() => handleDynamicAction('technical')} disabled={isLoading} className="rounded-xl hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm text-slate-600 dark:text-slate-300 font-medium h-9 px-4">
-                                        <Settings2 className="w-4 h-4 mr-2 text-blue-500" /> Daha Akademik
+                                    <Button variant="ghost" size="sm" onClick={() => handleDynamicAction('technical')} disabled={isLoading} className="rounded-xl text-zinc-300 hover:bg-zinc-800 h-9 px-4">
+                                        <Settings2 className="w-4 h-4 mr-2 text-indigo-400" /> Daha Akademik
                                     </Button>
                                 </div>
 
-                                {/* Modern Timeline Syllabus List */}
-                                <div className="relative pl-6 space-y-8 before:absolute before:inset-y-0 before:left-[11px] before:w-[2px] before:bg-gradient-to-b before:from-indigo-500 before:via-purple-500 before:to-pink-500 before:rounded-full">
+                                {/* Syllabus List */}
+                                <div className="relative space-y-4">
                                     {isLoading && (
-                                        <div className="absolute inset-0 bg-white/60 dark:bg-slate-950/60 backdrop-blur-[2px] z-10 flex items-center justify-center rounded-2xl">
+                                        <div className="absolute inset-0 bg-[#09090b]/70 backdrop-blur-[2px] z-10 flex items-center justify-center rounded-2xl">
                                             <BrandLoader size="lg" />
                                         </div>
                                     )}
 
                                     {syllabus.map((item: SyllabusItem, idx: number) => (
-                                        <div key={idx} className="relative group">
-                                            {/* Process Dot */}
-                                            <div className="absolute -left-6 top-1 w-6 h-6 rounded-full bg-white dark:bg-slate-900 border-[3px] border-indigo-500 flex items-center justify-center group-hover:scale-125 transition-transform shadow-md shadow-indigo-500/20 z-10">
-                                                <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 group-hover:bg-pink-500 transition-colors" />
-                                            </div>
-
-                                            <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-5 rounded-2xl shadow-sm group-hover:shadow-md transition-all group-hover:border-indigo-500/30 flex items-start justify-between gap-4">
-                                                <div className="flex-1">
-                                                    <div className="flex items-center gap-3 mb-2 flex-wrap">
-                                                        <span className="text-sm font-bold bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-2 py-0.5 rounded-md whitespace-nowrap">
-                                                            Adım {item.order || idx + 1}
-                                                        </span>
-                                                        <h3 className="font-bold text-lg text-slate-900 dark:text-white leading-tight">
-                                                            {item.title}
-                                                        </h3>
-                                                    </div>
-                                                    <p className="text-slate-600 dark:text-slate-400 leading-relaxed text-sm">
-                                                        {item.overview}
-                                                    </p>
+                                        <div key={idx} className="group bg-[#18181b] border border-white/[0.07] p-5 rounded-2xl flex items-start justify-between gap-4 hover:border-sky-500/30 transition-colors">
+                                            <div className="flex-1">
+                                                <div className="flex items-center gap-3 mb-2 flex-wrap">
+                                                    <span className="text-xs font-bold bg-sky-500/15 text-sky-400 px-2.5 py-0.5 rounded-md whitespace-nowrap">
+                                                        Adım {item.order || idx + 1}
+                                                    </span>
+                                                    <h3 className="font-bold text-base text-zinc-100 leading-tight">
+                                                        {item.title}
+                                                    </h3>
                                                 </div>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className="opacity-100 sm:opacity-0 group-hover:opacity-100 transition-all text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-full h-8 w-8 shrink-0 -mt-1 -mr-1"
-                                                    onClick={() => handleRemoveItem(idx)}
-                                                    title="Adımı Kaldır"
-                                                >
-                                                    <XCircle className="w-4 h-4" />
-                                                </Button>
+                                                <p className="text-zinc-400 leading-relaxed text-sm">
+                                                    {item.overview}
+                                                </p>
                                             </div>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-full h-8 w-8 shrink-0"
+                                                onClick={() => handleRemoveItem(idx)}
+                                                title="Adımı Kaldır"
+                                            >
+                                                <XCircle className="w-4 h-4" />
+                                            </Button>
                                         </div>
                                     ))}
 
                                     {syllabus.length === 0 && (
-                                        <div className="p-8 text-center bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">
-                                            <p className="text-slate-500">Müfredat listesi boş görünüyor. Önceki adıma dönerek yeniden oluşturmayı deneyin.</p>
+                                        <div className="p-8 text-center bg-[#18181b] rounded-2xl border border-dashed border-zinc-800">
+                                            <p className="text-zinc-400 text-sm">Müfredat listesi boş görünüyor. Önceki adıma dönerek yeniden oluşturmayı deneyin.</p>
                                         </div>
                                     )}
                                 </div>
                             </CardContent>
 
-                            <CardFooter className="p-8 pt-4 bg-slate-50/50 dark:bg-slate-950/20 border-t border-slate-100 dark:border-slate-800 flex flex-col items-end rounded-b-3xl">
-                                <div className="flex flex-col sm:flex-row gap-4 items-center sm:justify-end w-full mb-3">
-                                    <Button
-                                        variant="outline"
-                                        className="w-full sm:w-auto text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white h-12 rounded-xl"
-                                        onClick={() => setStep("input")}
-                                        disabled={isLoading}
-                                    >
-                                        Geri Dön
-                                    </Button>
-                                    <Button
-                                        className="w-full sm:w-auto flex-1 sm:flex-none px-6 h-12 rounded-xl bg-slate-900 hover:bg-indigo-600 disabled:opacity-50 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-indigo-500 dark:hover:text-white transition-colors shadow-xl shadow-slate-900/10 dark:shadow-none font-semibold text-sm sm:text-base group whitespace-nowrap"
-                                        disabled={isLoading || syllabus.length === 0}
-                                        onClick={handleStartJourney}
-                                    >
-                                        <Zap className="w-4 h-4 mr-2 shrink-0 group-hover:animate-pulse" />
-                                        <span className="truncate">Maceraya Başla</span>
-                                        <ArrowRight className="w-4 h-4 ml-2 shrink-0 group-hover:translate-x-1 transition-transform" />
-                                    </Button>
-                                </div>
-
+                            <CardFooter className="p-6 sm:p-8 pt-4 border-t border-white/[0.08] flex flex-col sm:flex-row gap-3 justify-end">
+                                <Button
+                                    variant="outline"
+                                    className="w-full sm:w-auto border-zinc-800 bg-[#18181b] text-zinc-200 hover:bg-zinc-800 h-11 rounded-xl"
+                                    onClick={() => setStep("input")}
+                                    disabled={isLoading}
+                                >
+                                    Geri Dön
+                                </Button>
+                                <Button
+                                    className="w-full sm:w-auto px-6 h-11 rounded-xl bg-sky-400 hover:bg-sky-300 text-zinc-950 font-bold text-sm group"
+                                    disabled={isLoading || syllabus.length === 0}
+                                    onClick={handleStartJourney}
+                                >
+                                    <Zap className="w-4 h-4 mr-2 shrink-0" />
+                                    <span>Maceraya Başla</span>
+                                    <ArrowRight className="w-4 h-4 ml-2 shrink-0 group-hover:translate-x-1 transition-transform" />
+                                </Button>
                             </CardFooter>
                         </div>
                     )}

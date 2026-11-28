@@ -33,8 +33,9 @@
 
 ## Hafta 4 — Kalite
 
-- [/] **Q2** Boş durum tasarımları (Library, Discover) — yapılıyor
-- [ ] **Q1** Push notification sistemi (tam implementasyon)
+- [x] **Q2** Boş durum tasarımları (Library, Discover)
+- [x] **Q1** Günlük yerel çalışma hatırlatıcısı (20:00 Expo Notifications) & Web bildirim zili (`/api/notifications`)
+- [x] **F5** DOCX/PPTX dosya ayrıştırma (`parseOfficeAsync` + mobil `.docx` MIME fallback), Web Audio Pomodoro zili, `/dashboard/learning/create` belge yükleme & mobil kart görseli desteği
 
 ## 🔴 Audit — Kritik Düzeltmeler
 - [x] **S1** debug-auth endpoint → 410 Gone döndürüyor

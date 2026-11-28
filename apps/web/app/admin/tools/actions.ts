@@ -2,11 +2,12 @@
 
 import prisma from "@/lib/prisma";
 import { auth } from "@/auth";
+import { isAdminUser } from "@/lib/auth/is-admin";
 import { revalidatePath } from "next/cache";
 
 async function ensureAdmin() {
     const session = await auth();
-    if ((session?.user as any)?.role !== "ADMIN") {
+    if (!isAdminUser(session?.user as { role?: string | null; email?: string | null })) {
         throw new Error("Unauthorized");
     }
 }
@@ -63,6 +64,10 @@ export async function repairLibrariesAction() {
  */
 export async function resetContentAction() {
     await ensureAdmin();
+
+    if (process.env.NODE_ENV === "production") {
+        return { success: false, message: "Güvenlik nedeniyle canlı (production) veritabanı bu araçla sıfırlanamaz." };
+    }
 
     try {
         await prisma.$transaction([
@@ -126,6 +131,10 @@ export async function resetContentAction() {
 export async function seedTestDataAction() {
     await ensureAdmin();
 
+    if (process.env.NODE_ENV === "production") {
+        return { success: false, message: "Güvenlik nedeniyle canlı (production) veritabanına test verisi basılamaz." };
+    }
+
     try {
         let owner = await prisma.user.findUnique({ where: { handle: 'learnaxia' } });
 
@@ -153,32 +162,35 @@ export async function seedTestDataAction() {
             {
                 title: 'Modern React Mimarileri 2026',
                 desc: 'React 19, Server Components, ve daha fazlası. Bu modül güncel UI geliştirme süreçlerini kapsar.',
-                cat: 'Yazılım',
-                subcat: 'React',
+                type: 'FLASHCARD' as const,
+                cat: 'Yazılım & Teknoloji',
+                subcat: 'Yazılım Geliştirme',
                 items: [
                     { type: 'FLASHCARD', order: 1, contentHash: `hash-r19-1`, content: { front: 'React 19 ile gelen useActionState hook\'unun avantajı nedir?', back: 'Server actionların yüklenme (pending) ve sonuç durumlarını kolayca yönetmeyi sağlar.' } },
-                    { type: 'MULTIPLE_CHOICE', order: 2, contentHash: `hash-r19-2`, content: { question: 'Hangisi React Server Components (RSC) kurallarından biridir?', options: ['useState hookunu kullanabilirler', 'onClick eventi eklenebilir', 'Sadece backend üzerinde render edilirler', 'Browser APIlerine doğrudan erişebilirler'], correctAnswer: 'Sadece backend üzerinde render edilirler', explanation: 'RSC\'ler server tarafında render edilir. Client-side interaktivite kullanılamaz.' } },
+                    { type: 'FLASHCARD', order: 2, contentHash: `hash-r19-2`, content: { front: 'React Server Components (RSC) nerede çalıştırılır?', back: 'Sadece sunucu tarafında render edilir ve istemci bundle boyutunu artırmaz.' } },
                     { type: 'FLASHCARD', order: 3, contentHash: `hash-r19-3`, content: { front: 'React compilerın (React Forget) temel amacı nedir?', back: 'Manuel useMemo ve useCallback kullanımını ortadan kaldırarak performansı otomatik optimize etmek.' } },
                 ]
             },
             {
-                title: 'Gelişmiş TypeScript',
-                desc: 'Jenerikler, Tipe Güvenli Tasarımlar ve İleri Seviye Konseptler üzerine yoğunlaşmış profesyonel modül.',
-                cat: 'Yazılım',
-                subcat: 'TypeScript',
+                title: 'Gelişmiş TypeScript Testi',
+                desc: 'Jenerikler, Tipe Güvenli Tasarımlar ve İleri Seviye Konseptler üzerine çoktan seçmeli modül.',
+                type: 'MC' as const,
+                cat: 'Yazılım & Teknoloji',
+                subcat: 'Yazılım Geliştirme',
                 items: [
-                    { type: 'FLASHCARD', order: 1, contentHash: `hash-ts-1`, content: { front: 'Utility Tip: Omit<T, K> ne yapar?', back: 'Verilen bir tipten (T), belirtilen anahtarları (K) çıkartarak yeni bir tip oluşturur.' } },
-                    { type: 'MULTIPLE_CHOICE', order: 2, contentHash: `hash-ts-2`, content: { question: 'TypeScript\'te never type\'ı ne anlama gelir?', options: ['Herhangi bir değer alabilir', 'Hiç gerçekleşmeyecek olan dönüş değerini temsil eder', 'Bilinmeyen tipler içindir', 'Sadece undefined olabilir'], correctAnswer: 'Hiç gerçekleşmeyecek olan dönüş değerini temsil eder', explanation: 'Örneğin her zaman hata fırlatan veya sonsuz döngüye giren fonksiyonların dönüş tipidir.' } },
+                    { type: 'MC', order: 1, contentHash: `hash-ts-1`, content: { question: 'Utility Tip Omit<T, K> ne yapar?', options: ['T tipinden K anahtarlarını çıkarır', 'Sadece K alanlarını alır', 'Tüm alanları opsiyonel yapar', 'Salt okunur tip üretir'], answer: 'T tipinden K anahtarlarını çıkarır', correctAnswer: 'T tipinden K anahtarlarını çıkarır', explanation: 'Omit<T, K>, belirtilen K özelliklerini T tipinden çıkartır.' } },
+                    { type: 'MC', order: 2, contentHash: `hash-ts-2`, content: { question: 'TypeScript\'te never type\'ı ne anlama gelir?', options: ['Herhangi bir değer alabilir', 'Hiç gerçekleşmeyecek olan dönüş değerini temsil eder', 'Bilinmeyen tipler içindir', 'Sadece undefined olabilir'], answer: 'Hiç gerçekleşmeyecek olan dönüş değerini temsil eder', correctAnswer: 'Hiç gerçekleşmeyecek olan dönüş değerini temsil eder', explanation: 'Örneğin her zaman hata fırlatan veya sonsuz döngüye giren fonksiyonların dönüş tipidir.' } },
                 ]
             },
             {
-                title: 'Sistem Tasarımı (System Design)',
-                desc: 'Web uygulamalarının ölçeklendirilmesi, mikroservis mimarileri ve veritabanı performans teknikleri.',
-                cat: 'Yazılım',
-                subcat: 'Mimari',
+                title: 'Sistem Tasarımı Temelleri',
+                desc: 'Web uygulamalarının ölçeklendirilmesi, dağıtık sistemler ve veritabanı performans teknikleri.',
+                type: 'FLASHCARD' as const,
+                cat: 'Yazılım & Teknoloji',
+                subcat: 'Ağ Sistemleri',
                 items: [
                     { type: 'FLASHCARD', order: 1, contentHash: `hash-sd-1`, content: { front: 'CAP Teoremi nedir?', back: 'Dağıtık sistemlerde Consistency (Tutarlılık), Availability (Erişilebilirlik) ve Partition tolerance (Bölünme toleransı) özelliklerinden aynı anda en fazla ikisinin garanti edilebileceğidir.' } },
-                    { type: 'MULTIPLE_CHOICE', order: 2, contentHash: `hash-sd-2`, content: { question: 'Hangi load balancing algoritması sunucuların kapasitelerine göre iş dağılımı yapar?', options: ['Round Robin', 'Least Connections', 'Weighted Round Robin', 'IP Hash'], correctAnswer: 'Weighted Round Robin', explanation: 'Farklı donanım özelliklerine sahip sunuculara ağırlık (weight) atanarak dağıtım yapılır.' } },
+                    { type: 'FLASHCARD', order: 2, contentHash: `hash-sd-2`, content: { front: 'Weighted Round Robin yük dengelemesi nasıl çalışır?', back: 'Farklı sunucu kapasitelerine göre ağırlık atayarak gelen trafiği orantılı dağıtır.' } },
                     { type: 'FLASHCARD', order: 3, contentHash: `hash-sd-3`, content: { front: 'Redis gibi InMemory veritabanlarının temel kullanım alanı nedir?', back: 'Sık erişilen verilerin (Session, Cache, vs) çok yüksek hızda RAM üzerinde önbelleklenmesidir.' } },
                 ]
             }
@@ -190,7 +202,7 @@ export async function seedTestDataAction() {
                 data: {
                     title: data.title,
                     description: data.desc,
-                    type: 'MIXED',
+                    type: data.type,
                     status: 'ACTIVE',
                     visibility: 'PUBLIC',
                     isVerified: true,
@@ -218,8 +230,8 @@ export async function seedTestDataAction() {
         }
 
         const collectionsData = [
-            { title: 'Fullstack Mimarisi Masterclass', desc: 'Modern web uygulamaları geliştirmek için React, TypeScript ve Sistem Tasarımı konularının harmanlandığı set.', cat: 'Yazılım', subcat: 'Fullstack' },
-            { title: 'Frontend Senior Hazırlık', desc: 'Sadece UI çizmek değil, mimari ve optimizasyon konularına odaklanan ileri seviye liste.', cat: 'Yazılım', subcat: 'Frontend' }
+            { title: 'Fullstack Mimarisi Masterclass', desc: 'Modern web uygulamaları geliştirmek için React, TypeScript ve Sistem Tasarımı konularının harmanlandığı set.', cat: 'Yazılım & Teknoloji', subcat: 'Yazılım Geliştirme' },
+            { title: 'Frontend Senior Hazırlık', desc: 'Sadece UI çizmek değil, mimari ve optimizasyon konularına odaklanan ileri seviye liste.', cat: 'Yazılım & Teknoloji', subcat: 'Yazılım Geliştirme' }
         ];
 
         for (const [idx, data] of collectionsData.entries()) {

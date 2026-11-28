@@ -23,6 +23,7 @@ import {
 import { useLanguage } from '@/hooks/use-language';
 import { useTokenWallet } from '@/hooks/use-token-wallet';
 import { TokenWalletBanner } from '@/components/tokens/token-wallet-banner';
+import { syncDailyStudyReminder } from '@/services/study-reminder.service';
 import { OfflineStorageService } from '@/services/offline-storage.service';
 import api from '@/lib/api';
 import Constants from 'expo-constants';
@@ -162,6 +163,21 @@ export default function ProfileScreen() {
         setUserSettings((s) => ({ ...s, [key]: val }));
         try {
             await api.patch('/user/settings', { [key]: val });
+            if (key === 'moduleNotifications') {
+                const res = await syncDailyStudyReminder(val, language, val);
+                if (val && !res.permissionGranted) {
+                    Alert.alert(
+                        isTr ? 'Bildirim İzni Gerekli' : 'Permission Required',
+                        isTr
+                            ? 'Günlük çalışma hatırlatıcıları için lütfen sistem ayarlarından bildirim izni verin.'
+                            : 'Please enable notifications in system settings to receive daily reminders.',
+                        [
+                            { text: isTr ? 'İptal' : 'Cancel', style: 'cancel' },
+                            { text: isTr ? 'Ayarları Aç' : 'Open Settings', onPress: () => Linking.openSettings() },
+                        ]
+                    );
+                }
+            }
         } catch {
             setUserSettings((s) => ({ ...s, [key]: prev }));
             Alert.alert('Hata', 'Tercih kaydedilemedi.');
@@ -255,8 +271,18 @@ export default function ProfileScreen() {
                 ]
             );
         } else {
-            await Notifications.requestPermissionsAsync();
-            Linking.openSettings();
+            const asked = await Notifications.requestPermissionsAsync();
+            if (asked.status === 'granted') {
+                await syncDailyStudyReminder(userSettings.moduleNotifications, language, false);
+                Alert.alert(
+                    isTr ? 'Bildirimler Aktif' : 'Notifications Enabled',
+                    userSettings.moduleNotifications
+                        ? (isTr ? 'Her akşam saat 20:00 için çalışma hatırlatıcınız ayarlı.' : 'Your daily 20:00 study reminder is active.')
+                        : (isTr ? 'İzin açık. Hatırlatıcı için üstteki anahtarı açabilirsiniz.' : 'Permission granted. Toggle Daily Reminder above to schedule.')
+                );
+            } else {
+                Linking.openSettings();
+            }
         }
     };
 
@@ -625,6 +651,20 @@ export default function ProfileScreen() {
                                 onValueChange={(v) => updateSetting('showStudyTimer', v)}
                                 trackColor={{ false: '#27272A', true: '#0284C7' }}
                                 thumbColor={userSettings.showStudyTimer ? '#38BDF8' : '#71717A'}
+                            />
+                        </View>
+
+                        <View style={styles.settingsDivider} />
+
+                        <View style={styles.settingsItem}>
+                            <Text style={styles.settingsItemText}>
+                                {isTr ? 'Günlük Çalışma Hatırlatıcısı' : 'Daily Study Reminder'}
+                            </Text>
+                            <Switch
+                                value={userSettings.moduleNotifications}
+                                onValueChange={(v) => updateSetting('moduleNotifications', v)}
+                                trackColor={{ false: '#27272A', true: '#0284C7' }}
+                                thumbColor={userSettings.moduleNotifications ? '#38BDF8' : '#71717A'}
                             />
                         </View>
 
