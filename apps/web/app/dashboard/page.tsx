@@ -236,7 +236,7 @@ export default function DashboardPage() {
 
             {/* 3. Hero: Kaldığın Yerden Devam Et (İçerik Odaklı) */}
             {mostRecentModule ? (
-                <div className="rounded-2xl border border-white/[0.08] bg-[#121215] p-5 md:p-6 shadow-xl relative overflow-hidden group">
+                <div className="rounded-2xl border border-white/[0.08] bg-[#121215] hover:border-sky-500/25 p-5 md:p-6 shadow-xl relative overflow-hidden group transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]">
                     <div className="flex items-center justify-between gap-2 mb-3">
                         <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-400 text-xs font-semibold">
                             <Play className="w-3 h-3 fill-sky-400" />

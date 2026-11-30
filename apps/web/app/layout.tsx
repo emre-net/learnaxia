@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 import { ErrorBoundary } from "@/components/shared/error-boundary";
 import { GlobalErrorListener } from "@/components/providers/error-listener";
 import { CookieConsent } from "@/components/shared/cookie-consent";
+import { MotionProvider } from "@/components/providers/motion-provider";
+import NextTopLoader from "nextjs-toploader";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -99,12 +101,20 @@ export default async function RootLayout({
               enableSystem
               disableTransitionOnChange
             >
-              <GlobalErrorListener />
-              <ErrorBoundary>
-                {children}
-              </ErrorBoundary>
-              <CookieConsent />
-              <Toaster />
+              <MotionProvider>
+                <NextTopLoader
+                  color="#38bdf8"
+                  height={2.5}
+                  showSpinner={false}
+                  shadow="0 0 10px rgba(56,189,248,0.65)"
+                />
+                <GlobalErrorListener />
+                <ErrorBoundary>
+                  {children}
+                </ErrorBoundary>
+                <CookieConsent />
+                <Toaster />
+              </MotionProvider>
             </ThemeProvider>
           </ReactQueryProvider>
         </SessionProvider>

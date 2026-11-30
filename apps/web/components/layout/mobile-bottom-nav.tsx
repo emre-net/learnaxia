@@ -58,14 +58,20 @@ export function MobileBottomNav() {
 
                     if (route.primary) {
                         return (
-                            <Link
+                            <motion.div
                                 key={route.href}
-                                href={route.href}
-                                aria-label={route.label}
-                                className="relative flex items-center justify-center -top-6 w-14 h-14 rounded-full bg-sky-500 hover:bg-sky-400 text-zinc-950 shadow-xl shadow-sky-500/25 border-4 border-[#09090b] group active:scale-90 transition-transform"
+                                whileTap={{ scale: 0.9 }}
+                                transition={{ type: "spring", stiffness: 420, damping: 24 }}
+                                className="relative -top-6"
                             >
-                                <Icon className="h-6 w-6 text-zinc-950 group-hover:rotate-12 transition-transform" />
-                            </Link>
+                                <Link
+                                    href={route.href}
+                                    aria-label={route.label}
+                                    className="relative flex items-center justify-center w-14 h-14 rounded-full bg-sky-500 hover:bg-sky-400 text-zinc-950 shadow-xl shadow-sky-500/25 border-4 border-[#09090b] group transition-colors"
+                                >
+                                    <Icon className="h-6 w-6 text-zinc-950 group-hover:rotate-12 transition-transform duration-200" />
+                                </Link>
+                            </motion.div>
                         )
                     }
 
@@ -74,13 +80,13 @@ export function MobileBottomNav() {
                             key={route.href}
                             href={route.href}
                             aria-label={route.label}
-                            className="flex flex-col items-center justify-center py-1 px-3 relative group active:scale-95 transition-all"
+                            className="flex flex-col items-center justify-center py-1 px-3 relative group active:scale-95 transition-transform duration-150"
                         >
                             {isActive && (
                                 <motion.div 
                                     layoutId="nav-active"
                                     className="absolute inset-0 bg-sky-500/12 rounded-2xl -z-10"
-                                    transition={{ type: "spring", bounce: 0.2, duration: 0.3 }}
+                                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
                                 />
                             )}
                             <Icon
@@ -91,7 +97,11 @@ export function MobileBottomNav() {
                                 strokeWidth={isActive ? 2.5 : 2}
                             />
                             {isActive && (
-                                <span className="absolute -bottom-1 w-1 h-1 rounded-full bg-sky-400" />
+                                <motion.span
+                                    layoutId="nav-active-dot"
+                                    transition={{ type: "spring", stiffness: 420, damping: 28 }}
+                                    className="absolute -bottom-1 w-1 h-1 rounded-full bg-sky-400"
+                                />
                             )}
                         </Link>
                     )

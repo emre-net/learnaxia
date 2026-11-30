@@ -48,7 +48,7 @@ export function LibraryCard({
     if (viewMode === 'list') {
         return (
             <Card
-                className="flex flex-row items-center gap-5 p-4 md:p-5 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 group border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 rounded-2xl cursor-pointer shadow-sm relative overflow-hidden"
+                className="flex flex-row items-center gap-5 p-4 md:p-5 hover:shadow-xl hover:-translate-y-0.5 active:scale-[0.99] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 rounded-2xl cursor-pointer shadow-sm relative overflow-hidden"
                 onClick={onClick}
             >
                 {/* Glow effect on hover */}
@@ -81,7 +81,7 @@ export function LibraryCard({
 
     return (
         <Card
-            className="flex flex-col hover:shadow-xl hover:-translate-y-1 transition-all duration-300 ease-out group h-full border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden rounded-2xl cursor-pointer shadow-sm relative"
+            className="flex flex-col hover:shadow-xl hover:-translate-y-1 active:scale-[0.99] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group h-full border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden rounded-2xl cursor-pointer shadow-sm relative"
             onClick={onClick}
         >
             {/* Top glow indicator */}

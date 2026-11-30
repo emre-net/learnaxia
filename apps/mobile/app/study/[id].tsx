@@ -8,11 +8,13 @@ import { BrandLoader } from '@/components/ui/brand-loader';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
-    FadeInDown, Layout,
-    SlideInRight, SlideOutLeft,
+    FadeIn, FadeInDown,
+    SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight,
+    ZoomIn,
     useSharedValue, useAnimatedStyle, withTiming, withSpring,
     interpolate, Extrapolation, runOnJS,
 } from 'react-native-reanimated';
+import { AnimatedProgressBar } from '@/components/ui/animated-progress-bar';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
 import { t, resolveTrueFalseAnswer } from '@learnaxia/shared';
@@ -80,6 +82,7 @@ export default function StudyScreen() {
     const [bookmarkedItems, setBookmarkedItems] = useState<Set<string>>(new Set());
     const [isOffline, setIsOffline] = useState(false);
     const [reloadTrigger, setReloadTrigger] = useState(0);
+    const [navDirection, setNavDirection] = useState<1 | -1>(1);
 
     // 3D Flip + Swipe Gestures
     const flipProgress = useSharedValue(0);
@@ -227,6 +230,7 @@ export default function StudyScreen() {
 
     const advanceCard = useCallback(() => {
         if (currentIndex < (studyModule?.items?.length || 0) - 1) {
+            setNavDirection(1);
             setCurrentIndex((prev) => prev + 1);
             setShowAnswer(false);
             triggerFlip(false);
@@ -280,6 +284,7 @@ export default function StudyScreen() {
     const prevCard = useCallback(() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         if (currentIndex > 0) {
+            setNavDirection(-1);
             setCurrentIndex((prev) => prev - 1);
             setShowAnswer(false);
             triggerFlip(false);
@@ -390,10 +395,13 @@ export default function StudyScreen() {
         return (
             <Screen style={{ backgroundColor: '#09090B', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 }}>
                 <StatusBar barStyle="light-content" backgroundColor="#09090B" />
-                <Animated.View entering={FadeInDown.duration(500)} style={{ width: '100%', alignItems: 'center' }}>
-                    <View style={styles.completeIcon}>
+                <Animated.View entering={FadeInDown.duration(380)} style={{ width: '100%', alignItems: 'center' }}>
+                    <Animated.View
+                        entering={ZoomIn.springify().damping(14).stiffness(220)}
+                        style={styles.completeIcon}
+                    >
                         <Ionicons name="trophy" size={44} color="#38BDF8" />
-                    </View>
+                    </Animated.View>
                     <Text style={styles.completeTitle}>Oturum Tamamlandı!</Text>
                     <Text style={styles.completeSub}>{studyModule.title}</Text>
 
@@ -472,9 +480,13 @@ export default function StudyScreen() {
                     <View style={styles.headerCenter}>
                         <Text style={styles.moduleName} numberOfLines={1}>{studyModule.title}</Text>
                         <View style={styles.progressRow}>
-                            <View style={styles.progressTrack}>
-                                <View style={[styles.progressFill, { width: `${progress}%` }]} />
-                            </View>
+                            <AnimatedProgressBar
+                                progress={progress}
+                                height={4}
+                                trackColor="#27272A"
+                                fillColor="#38BDF8"
+                                style={{ width: 76 }}
+                            />
                             <Text style={styles.progressText}>
                                 {currentIndex + 1} / {studyModule.items.length}
                             </Text>
@@ -496,9 +508,8 @@ export default function StudyScreen() {
                 <View style={styles.cardArea}>
                     <Animated.View
                         key={currentIndex}
-                        entering={SlideInRight.duration(300)}
-                        exiting={SlideOutLeft.duration(260)}
-                        layout={Layout.springify()}
+                        entering={navDirection >= 0 ? SlideInRight.duration(250) : SlideInLeft.duration(250)}
+                        exiting={navDirection >= 0 ? SlideOutLeft.duration(200) : SlideOutRight.duration(200)}
                         style={{ flex: 1, width: '100%' }}
                     >
                         {isMC ? (
@@ -612,7 +623,7 @@ export default function StudyScreen() {
                     </TouchableOpacity>
 
                     {isFlashcard && showAnswer ? (
-                        <View style={styles.sm2Grid}>
+                        <Animated.View entering={FadeInDown.duration(200)} style={styles.sm2Grid}>
                             {SM2_BUTTONS.map((btn) => (
                                 <TouchableOpacity
                                     key={btn.quality}
@@ -627,19 +638,21 @@ export default function StudyScreen() {
                                     </Text>
                                 </TouchableOpacity>
                             ))}
-                        </View>
+                        </Animated.View>
                     ) : isFlashcard ? (
                         <TouchableOpacity onPress={handleFlip} activeOpacity={0.8} style={styles.nextBtn}>
                             <Text style={styles.nextBtnText}>{t('study.showAnswer', language) || 'Cevabı Göster'}</Text>
                             <Ionicons name="eye-outline" size={18} color="#09090B" />
                         </TouchableOpacity>
                     ) : showAnswer ? (
-                        <TouchableOpacity onPress={advanceCard} activeOpacity={0.8} style={styles.nextBtn}>
-                            <Text style={styles.nextBtnText}>
-                                {currentIndex === studyModule.items.length - 1 ? 'Bitir' : 'Sıradaki'}
-                            </Text>
-                            <Ionicons name="arrow-forward" size={18} color="#09090B" />
-                        </TouchableOpacity>
+                        <Animated.View entering={FadeIn.duration(180)} style={{ flex: 1 }}>
+                            <TouchableOpacity onPress={advanceCard} activeOpacity={0.8} style={styles.nextBtn}>
+                                <Text style={styles.nextBtnText}>
+                                    {currentIndex === studyModule.items.length - 1 ? 'Bitir' : 'Sıradaki'}
+                                </Text>
+                                <Ionicons name="arrow-forward" size={18} color="#09090B" />
+                            </TouchableOpacity>
+                        </Animated.View>
                     ) : (
                         <View style={{ flex: 1 }} />
                     )}

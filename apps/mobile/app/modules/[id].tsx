@@ -7,6 +7,7 @@ import { Screen } from '@/components/ui/screen';
 import { BrandLoader } from '@/components/ui/brand-loader';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
+import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -308,7 +309,7 @@ export default function ModuleDetailScreen() {
                 )}
 
                 {isRevealed && (
-                    <View style={styles.answerBox}>
+                    <Animated.View entering={FadeInDown.duration(180)} style={styles.answerBox}>
                         <View style={styles.answerHeader}>
                             <MaterialIcons name="check-circle" size={16} color="#10B981" />
                             <Text style={styles.answerLabel}>Cevap</Text>
@@ -320,7 +321,7 @@ export default function ModuleDetailScreen() {
                                 {c.explanation}
                             </Text>
                         ) : null}
-                    </View>
+                    </Animated.View>
                 )}
             </TouchableOpacity>
         );
@@ -460,7 +461,7 @@ export default function ModuleDetailScreen() {
                 onRequestClose={() => setCollectionModalVisible(false)}
             >
                 <View style={styles.modalOverlay}>
-                    <View style={styles.modalCard}>
+                    <Animated.View entering={ZoomIn.duration(180)} style={styles.modalCard}>
                         <View style={styles.modalHeader}>
                             <Text style={styles.modalTitle}>Koleksiyona Ekle</Text>
                             <TouchableOpacity onPress={() => setCollectionModalVisible(false)}>
@@ -508,7 +509,7 @@ export default function ModuleDetailScreen() {
                                 )}
                             />
                         )}
-                    </View>
+                    </Animated.View>
                 </View>
             </Modal>
         </Screen>

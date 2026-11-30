@@ -146,12 +146,12 @@
   /* ── Micro-interactions ───────────────────────────────────────────────────────── */
   /* Tüm buton/kartlarda kullan — tıklanınca küçül basılı efekti */
   .btn-press {
-    @apply transition-transform duration-100 active:scale-[0.97] active:brightness-90;
+    @apply transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] active:brightness-90;
   }
 
   /* Kart hover: yukarı kalk + gölge büyür */
   .card-hover {
-    @apply transition-all duration-200 ease-out
+    @apply transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]
       hover:-translate-y-0.5
       hover:shadow-[0_8px_30px_rgba(0,0,0,0.25)]
       dark:hover:shadow-[0_8px_30px_rgba(0,0,0,0.5)];
@@ -181,6 +181,94 @@
   .no-scrollbar {
     -ms-overflow-style: none;  /* IE and Edge */
     scrollbar-width: none;  /* Firefox */
+  }
+}
+
+/* ── Tailwind v4 Enter/Exit Utilities (Radix Dialog/Sheet/Popover/Toast + Views) ── */
+@keyframes lx-enter {
+  from {
+    opacity: var(--lx-enter-opacity, 1);
+    transform: translate3d(
+      var(--lx-enter-translate-x, 0),
+      var(--lx-enter-translate-y, 0),
+      0
+    ) scale3d(
+      var(--lx-enter-scale, 1),
+      var(--lx-enter-scale, 1),
+      1
+    );
+  }
+}
+
+@keyframes lx-exit {
+  to {
+    opacity: var(--lx-exit-opacity, 1);
+    transform: translate3d(
+      var(--lx-exit-translate-x, 0),
+      var(--lx-exit-translate-y, 0),
+      0
+    ) scale3d(
+      var(--lx-exit-scale, 1),
+      var(--lx-exit-scale, 1),
+      1
+    );
+  }
+}
+
+@utility animate-in {
+  animation-name: lx-enter;
+  animation-duration: var(--tw-duration, 220ms);
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+@utility animate-out {
+  animation-name: lx-exit;
+  animation-duration: var(--tw-duration, 180ms);
+  animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+  animation-fill-mode: both;
+}
+
+@utility fade-in { --lx-enter-opacity: 0; }
+@utility fade-in-0 { --lx-enter-opacity: 0; }
+@utility fade-out { --lx-exit-opacity: 0; }
+@utility fade-out-0 { --lx-exit-opacity: 0; }
+@utility fade-out-80 { --lx-exit-opacity: 0.2; }
+
+@utility zoom-in { --lx-enter-scale: 0.92; }
+@utility zoom-in-95 { --lx-enter-scale: 0.95; }
+@utility zoom-out-95 { --lx-exit-scale: 0.95; }
+
+@utility slide-in-from-top-2 { --lx-enter-translate-y: -0.5rem; }
+@utility slide-in-from-top-4 { --lx-enter-translate-y: -1rem; }
+@utility slide-in-from-bottom-2 { --lx-enter-translate-y: 0.5rem; }
+@utility slide-in-from-bottom-4 { --lx-enter-translate-y: 1rem; }
+@utility slide-in-from-bottom-6 { --lx-enter-translate-y: 1.5rem; }
+@utility slide-in-from-bottom-8 { --lx-enter-translate-y: 2rem; }
+@utility slide-in-from-left-2 { --lx-enter-translate-x: -0.5rem; }
+@utility slide-in-from-left-4 { --lx-enter-translate-x: -1rem; }
+@utility slide-in-from-right-2 { --lx-enter-translate-x: 0.5rem; }
+@utility slide-in-from-right-4 { --lx-enter-translate-x: 1rem; }
+
+@utility slide-in-from-top { --lx-enter-translate-y: -100%; }
+@utility slide-in-from-bottom { --lx-enter-translate-y: 100%; }
+@utility slide-in-from-left { --lx-enter-translate-x: -100%; }
+@utility slide-in-from-right { --lx-enter-translate-x: 100%; }
+@utility slide-in-from-top-full { --lx-enter-translate-y: -100%; }
+@utility slide-in-from-bottom-full { --lx-enter-translate-y: 100%; }
+
+@utility slide-out-to-top { --lx-exit-translate-y: -100%; }
+@utility slide-out-to-bottom { --lx-exit-translate-y: 100%; }
+@utility slide-out-to-left { --lx-exit-translate-x: -100%; }
+@utility slide-out-to-right { --lx-exit-translate-x: 100%; }
+@utility slide-out-to-right-full { --lx-exit-translate-x: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

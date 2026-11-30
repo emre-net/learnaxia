@@ -128,7 +128,7 @@ export function StudyControls({ onNext }: { onNext: (result: any) => void }) {
                 {!feedback ? (
                     <Button
                         variant="outline"
-                        className="w-full text-lg h-12 border-2 border-dashed hover:border-primary hover:bg-primary/5 transition-all"
+                        className="w-full text-lg h-12 border-2 border-dashed hover:border-primary hover:bg-primary/5 transition-all btn-press"
                         size="lg"
                         onClick={handleShowAnswer}
                     >
@@ -138,7 +138,7 @@ export function StudyControls({ onNext }: { onNext: (result: any) => void }) {
                 ) : (
                     <Button
                         disabled={isProcessing}
-                        className={isLastItem ? "w-full text-lg h-12 bg-green-600 hover:bg-green-700 text-white" : "w-full text-lg h-12"}
+                        className={isLastItem ? "w-full text-lg h-12 bg-green-600 hover:bg-green-700 text-white btn-press" : "w-full text-lg h-12 btn-press"}
                         size="lg"
                         onClick={handleNextItem}
                     >
@@ -168,7 +168,7 @@ export function StudyControls({ onNext }: { onNext: (result: any) => void }) {
                 <Button
                     variant="outline"
                     disabled={isProcessing}
-                    className="flex flex-col h-20 gap-1 bg-rose-500/12 hover:bg-rose-500/20 text-rose-300 border-rose-500/35 rounded-2xl"
+                    className="flex flex-col h-20 gap-1 bg-rose-500/12 hover:bg-rose-500/20 text-rose-300 border-rose-500/35 rounded-2xl btn-press"
                     onClick={() => handleRate(1)}
                 >
                     <div className="flex items-center gap-1.5">
@@ -180,7 +180,7 @@ export function StudyControls({ onNext }: { onNext: (result: any) => void }) {
                 <Button
                     variant="outline"
                     disabled={isProcessing}
-                    className="flex flex-col h-20 gap-1 bg-amber-500/12 hover:bg-amber-500/20 text-amber-300 border-amber-500/35 rounded-2xl"
+                    className="flex flex-col h-20 gap-1 bg-amber-500/12 hover:bg-amber-500/20 text-amber-300 border-amber-500/35 rounded-2xl btn-press"
                     onClick={() => handleRate(2)}
                 >
                     <span className="text-base font-bold">{dict.rate.hard}</span>
@@ -189,7 +189,7 @@ export function StudyControls({ onNext }: { onNext: (result: any) => void }) {
                 <Button
                     variant="outline"
                     disabled={isProcessing}
-                    className="flex flex-col h-20 gap-1 bg-sky-500/12 hover:bg-sky-500/20 text-sky-300 border-sky-500/35 rounded-2xl"
+                    className="flex flex-col h-20 gap-1 bg-sky-500/12 hover:bg-sky-500/20 text-sky-300 border-sky-500/35 rounded-2xl btn-press"
                     onClick={() => handleRate(4)}
                 >
                     <span className="text-base font-bold">{dict.rate.good}</span>
@@ -198,7 +198,7 @@ export function StudyControls({ onNext }: { onNext: (result: any) => void }) {
                 <Button
                     variant="outline"
                     disabled={isProcessing}
-                    className="flex flex-col h-20 gap-1 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/35 rounded-2xl"
+                    className="flex flex-col h-20 gap-1 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/35 rounded-2xl btn-press"
                     onClick={() => handleRate(5)}
                 >
                     <div className="flex items-center gap-1.5">

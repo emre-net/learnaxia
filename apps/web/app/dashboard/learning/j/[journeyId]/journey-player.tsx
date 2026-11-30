@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, ArrowRight, CheckCircle2, XCircle, Beaker, ChevronRight, BrainCircuit } from "lucide-react"
 import { BrandLoader } from "@/components/ui/brand-loader"
@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { toast } from "@/components/ui/use-toast"
 import { sanitizeHtml } from "@/lib/sanitize-html"
+import { AnimatePresence, motion } from "framer-motion"
 
 // Needs to match the Prisma Schema output + our API
 interface PeekingQuestion {
@@ -40,6 +41,7 @@ interface LearningJourney {
 
 export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJourney }) {
     const router = useRouter()
+    const scrollContainerRef = useRef<HTMLDivElement | null>(null)
 
     const [journey, setJourney] = useState<LearningJourney>(initialJourney)
 
@@ -169,6 +171,7 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
             setShowQuiz(false);
             setSelectedOption(null);
             setIsCorrect(null);
+            scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
             // Journey complete
             toast({
@@ -201,7 +204,7 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
     const progressPercentage = ((currentSlideIndex + 1) / totalExpectedSlides) * 100;
 
     return (
-        <div className="fixed inset-0 z-[100] bg-slate-50 dark:bg-slate-950 overflow-y-auto flex flex-col">
+        <div ref={scrollContainerRef} className="fixed inset-0 z-[100] bg-slate-50 dark:bg-slate-950 overflow-y-auto flex flex-col">
             {/* Top Navigation Bar - Zen Header */}
             <div className="sticky top-0 z-50 bg-slate-50/80 dark:bg-slate-950/80 backdrop-blur-xl py-3 px-4 sm:px-8 flex items-center justify-between border-b border-border/50 shadow-sm">
                 <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard")} className="text-muted-foreground hover:bg-slate-200/50 dark:hover:bg-slate-800/50">
@@ -234,7 +237,15 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
             </div>
 
             {currentSlide ? (
-                <div className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-10 lg:py-16 animate-in fade-in slide-in-from-bottom-8 duration-700">
+                <AnimatePresence mode="wait">
+                <motion.div
+                    key={currentSlide.id}
+                    initial={{ opacity: 0, x: 24 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -24 }}
+                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-10 lg:py-16"
+                >
 
                     {/* Header: Slide Title */}
                     <div className="mb-10 text-center animate-in zoom-in-95 duration-500 delay-100">
@@ -384,7 +395,8 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
                             )}
                         </div>
                     )}
-                </div>
+                </motion.div>
+                </AnimatePresence>
             ) : (
                 <div className="flex items-center justify-center p-12 flex-1">
                     <div className="text-center animate-in fade-in zoom-in duration-500">

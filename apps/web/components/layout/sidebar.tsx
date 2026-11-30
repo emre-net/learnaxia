@@ -21,6 +21,7 @@ import {
 } from "lucide-react"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { NotificationBell } from "@/components/layout/notification-bell"
+import { LayoutGroup, motion } from "framer-motion"
 
 function UserCard() {
     const { data: session } = useSession()
@@ -64,7 +65,7 @@ interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
     onNavigate?: () => void
 }
 
-export function Sidebar({ className, onNavigate }: SidebarProps) {
+export function Sidebar({ className, onNavigate, layoutScope = "desktop" }: SidebarProps & { layoutScope?: string }) {
     const pathname = usePathname()
     const { t } = useTranslation()
 
@@ -149,30 +150,43 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
                         </Link>
                     </div>
 
-                    <div className="space-y-1">
-                        {routes.map((route) => (
-                            <Link
-                                key={route.href}
-                                href={route.href as any}
-                                onClick={onNavigate}
-                                className={cn(
-                                    "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors w-full",
-                                    route.active
-                                        ? "bg-[#18181b] text-zinc-100 border border-white/[0.08]"
-                                        : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"
-                                )}
-                            >
-                                <route.icon className={cn(
-                                    "h-4.5 w-4.5 transition-colors",
-                                    route.active ? "text-sky-400" : "text-zinc-500"
-                                )} />
-                                {route.label}
-                                {route.active && (
-                                    <span className="ml-auto w-1.5 h-1.5 rounded-full bg-sky-400" />
-                                )}
-                            </Link>
-                        ))}
-                    </div>
+                    <LayoutGroup id={`sidebar-${layoutScope}`}>
+                        <div className="space-y-1">
+                            {routes.map((route) => (
+                                <Link
+                                    key={route.href}
+                                    href={route.href as any}
+                                    onClick={onNavigate}
+                                    className={cn(
+                                        "relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors duration-150 w-full active:scale-[0.98]",
+                                        route.active
+                                            ? "text-zinc-100"
+                                            : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"
+                                    )}
+                                >
+                                    {route.active && (
+                                        <motion.span
+                                            layoutId="sidebar-active-bg"
+                                            transition={{ type: "spring", stiffness: 360, damping: 32 }}
+                                            className="absolute inset-0 rounded-xl bg-[#18181b] border border-white/[0.08] -z-0"
+                                        />
+                                    )}
+                                    <route.icon className={cn(
+                                        "relative z-10 h-4.5 w-4.5 transition-colors duration-150",
+                                        route.active ? "text-sky-400" : "text-zinc-500"
+                                    )} />
+                                    <span className="relative z-10">{route.label}</span>
+                                    {route.active && (
+                                        <motion.span
+                                            layoutId="sidebar-active-dot"
+                                            transition={{ type: "spring", stiffness: 420, damping: 30 }}
+                                            className="relative z-10 ml-auto w-1.5 h-1.5 rounded-full bg-sky-400"
+                                        />
+                                    )}
+                                </Link>
+                            ))}
+                        </div>
+                    </LayoutGroup>
                 </div>
 
                 <div className="mt-auto px-4 pb-2">
@@ -194,7 +208,7 @@ export function MobileSidebar() {
                 </Button>
             </SheetTrigger>
             <SheetContent side="left" className="p-0 bg-[#09090b] border-r border-white/[0.08] w-72">
-                <Sidebar className="h-full border-r-0" onNavigate={() => setOpen(false)} />
+                <Sidebar className="h-full border-r-0" layoutScope="mobile" onNavigate={() => setOpen(false)} />
             </SheetContent>
         </Sheet>
     )

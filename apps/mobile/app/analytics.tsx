@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import api from '@/lib/api';
 import { BrandLoader } from '@/components/ui/brand-loader';
+import { AnimatedProgressBar } from '@/components/ui/animated-progress-bar';
 import { t } from '@learnaxia/shared';
 import { useLanguage } from '@/hooks/use-language';
 
@@ -268,9 +269,13 @@ export default function AnalyticsScreen() {
                                     </Text>
                                     <Text style={styles.masteryPercent}>%{mod.accuracy}</Text>
                                 </View>
-                                <View style={styles.masteryTrack}>
-                                    <View style={[styles.masteryFill, { width: `${mod.accuracy}%` }]} />
-                                </View>
+                                <AnimatedProgressBar
+                                    progress={mod.accuracy}
+                                    height={6}
+                                    trackColor="#18181B"
+                                    fillColor="#38BDF8"
+                                    duration={420}
+                                />
                             </View>
                         ))}
                     </View>

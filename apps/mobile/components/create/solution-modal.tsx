@@ -11,6 +11,7 @@ import {
     Image,
 } from 'react-native';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { NativeRichText } from '@/components/ui/rich-math-text';
 import api from '@/lib/api';
 import { extractApiErrorMessage } from '@learnaxia/shared';
@@ -106,12 +107,12 @@ export function SolutionModal({
     return (
         <Modal
             visible={visible}
-            animationType="slide"
+            animationType="fade"
             transparent={true}
             onRequestClose={onClose}
         >
             <View style={styles.overlay}>
-                <View style={styles.sheet}>
+                <Animated.View entering={FadeInDown.duration(240)} style={styles.sheet}>
                     <View style={styles.header}>
                         <View style={styles.headerLeft}>
                             <MaterialIcons name="auto-awesome" size={22} color="#38BDF8" />
@@ -216,7 +217,7 @@ export function SolutionModal({
                             <Text style={styles.okBtnText}>Anladım</Text>
                         </TouchableOpacity>
                     </View>
-                </View>
+                </Animated.View>
             </View>
         </Modal>
     );

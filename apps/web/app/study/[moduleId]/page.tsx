@@ -8,6 +8,7 @@ import { getStudyDictionary } from "@/lib/i18n/dictionaries";
 import { AlertCircle } from "lucide-react";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { Button } from "@/components/ui/button";
+import { AnimatePresence, motion } from "framer-motion";
 
 import { StudyHeader } from "@/components/study/study-header";
 import { FlashcardRenderer } from "@/components/study/flashcard-renderer";
@@ -67,13 +68,24 @@ function StudyInterface() {
             <StudyHeader />
 
             <div className="flex-1 w-full flex flex-col items-center justify-center max-w-5xl">
-                {(() => {
-                    const itemType = currentItem.type as string;
-                    if (itemType === 'TRUE_FALSE' || itemType === 'TF') return <TrueFalseRenderer item={currentItem} />;
-                    if (itemType === 'GAP') return <GapRenderer item={currentItem} />;
-                    if (mode === 'QUIZ' || itemType === 'MC') return <QuizRenderer item={currentItem} />;
-                    return <FlashcardRenderer item={currentItem} />;
-                })()}
+                <AnimatePresence mode="wait">
+                    <motion.div
+                        key={currentItem.id}
+                        initial={{ opacity: 0, x: 24, scale: 0.99 }}
+                        animate={{ opacity: 1, x: 0, scale: 1 }}
+                        exit={{ opacity: 0, x: -24, scale: 0.99 }}
+                        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                        className="w-full flex justify-center"
+                    >
+                        {(() => {
+                            const itemType = currentItem.type as string;
+                            if (itemType === 'TRUE_FALSE' || itemType === 'TF') return <TrueFalseRenderer item={currentItem} />;
+                            if (itemType === 'GAP') return <GapRenderer item={currentItem} />;
+                            if (mode === 'QUIZ' || itemType === 'MC') return <QuizRenderer item={currentItem} />;
+                            return <FlashcardRenderer item={currentItem} />;
+                        })()}
+                    </motion.div>
+                </AnimatePresence>
 
                 <StudyControls onNext={handleNext} />
             </div>

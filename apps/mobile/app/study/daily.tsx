@@ -8,11 +8,13 @@ import { BrandLoader } from '@/components/ui/brand-loader';
 import { useRouter } from 'expo-router';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import Animated, {
-    FadeInDown, Layout,
+    FadeIn, FadeInDown,
     SlideInRight, SlideOutLeft,
+    ZoomIn,
     useSharedValue, useAnimatedStyle, withTiming, withSpring,
     interpolate, Extrapolation, runOnJS,
 } from 'react-native-reanimated';
+import { AnimatedProgressBar } from '@/components/ui/animated-progress-bar';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
 import { t, resolveTrueFalseAnswer } from '@learnaxia/shared';
@@ -289,10 +291,13 @@ export default function DailyStudyScreen() {
         return (
             <Screen style={styles.centerScreen}>
                 <StatusBar barStyle="light-content" backgroundColor="#09090B" />
-                <Animated.View entering={FadeInDown.duration(500)} style={{ alignItems: 'center', width: '100%', paddingHorizontal: 24 }}>
-                    <View style={styles.iconCircle}>
+                <Animated.View entering={FadeInDown.duration(380)} style={{ alignItems: 'center', width: '100%', paddingHorizontal: 24 }}>
+                    <Animated.View
+                        entering={ZoomIn.springify().damping(14).stiffness(220)}
+                        style={styles.iconCircle}
+                    >
                         <MaterialIcons name="emoji-events" size={42} color="#38BDF8" />
-                    </View>
+                    </Animated.View>
                     <Text style={styles.sessionTitle}>Günlük Tekrar Tamamlandı!</Text>
                     <Text style={styles.sessionSub}>Bugünkü hedefine başarıyla ulaştın.</Text>
 
@@ -347,9 +352,13 @@ export default function DailyStudyScreen() {
                     <View style={styles.headerCenter}>
                         <Text style={styles.moduleTitle} numberOfLines={1}>{studyModule.title}</Text>
                         <View style={styles.progressRow}>
-                            <View style={styles.progressTrack}>
-                                <View style={[styles.progressFill, { width: `${progress}%` }]} />
-                            </View>
+                            <AnimatedProgressBar
+                                progress={progress}
+                                height={4}
+                                trackColor="#27272A"
+                                fillColor="#38BDF8"
+                                style={{ width: 76 }}
+                            />
                             <Text style={styles.progressText}>
                                 {currentIndex + 1} / {studyModule.items.length}
                             </Text>
@@ -365,9 +374,8 @@ export default function DailyStudyScreen() {
                 <View style={styles.cardArea}>
                     <Animated.View
                         key={currentIndex}
-                        entering={SlideInRight.duration(300)}
-                        exiting={SlideOutLeft.duration(260)}
-                        layout={Layout.springify()}
+                        entering={SlideInRight.duration(250)}
+                        exiting={SlideOutLeft.duration(200)}
                         style={{ flex: 1, width: '100%' }}
                     >
                         {isMC ? (
@@ -463,7 +471,7 @@ export default function DailyStudyScreen() {
 
                 <View style={styles.controls}>
                     {isFlashcard && showAnswer ? (
-                        <View style={styles.sm2Grid}>
+                        <Animated.View entering={FadeInDown.duration(200)} style={styles.sm2Grid}>
                             {SM2_BUTTONS.map((btn) => (
                                 <TouchableOpacity
                                     key={btn.quality}
@@ -475,19 +483,21 @@ export default function DailyStudyScreen() {
                                     </Text>
                                 </TouchableOpacity>
                             ))}
-                        </View>
+                        </Animated.View>
                     ) : isFlashcard ? (
                         <TouchableOpacity onPress={handleFlip} activeOpacity={0.8} style={styles.nextBtn}>
                             <Text style={styles.nextBtnText}>{t('study.showAnswer', language) || 'Cevabı Göster'}</Text>
                             <Ionicons name="eye-outline" size={18} color="#09090B" />
                         </TouchableOpacity>
                     ) : showAnswer ? (
-                        <TouchableOpacity onPress={advanceCard} activeOpacity={0.8} style={styles.nextBtn}>
-                            <Text style={styles.nextBtnText}>
-                                {currentIndex === studyModule.items.length - 1 ? 'Bitir' : 'Sıradaki'}
-                            </Text>
-                            <Ionicons name="arrow-forward" size={18} color="#09090B" />
-                        </TouchableOpacity>
+                        <Animated.View entering={FadeIn.duration(180)} style={{ flex: 1 }}>
+                            <TouchableOpacity onPress={advanceCard} activeOpacity={0.8} style={styles.nextBtn}>
+                                <Text style={styles.nextBtnText}>
+                                    {currentIndex === studyModule.items.length - 1 ? 'Bitir' : 'Sıradaki'}
+                                </Text>
+                                <Ionicons name="arrow-forward" size={18} color="#09090B" />
+                            </TouchableOpacity>
+                        </Animated.View>
                     ) : null}
                 </View>
             </KeyboardAvoidingView>

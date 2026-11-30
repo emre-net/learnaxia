@@ -9,6 +9,7 @@ import { BrandLoader } from '@/components/ui/brand-loader';
 import { TAB_SCREEN_CONTENT_BOTTOM } from '@/constants/layout';
 import { useAuth } from '@/context/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
 import {
@@ -792,9 +793,9 @@ export default function ProfileScreen() {
             </ScrollView>
 
             {/* Edit Profile Modal */}
-            <Modal visible={editModalVisible} animationType="slide" transparent onRequestClose={() => setEditModalVisible(false)}>
+            <Modal visible={editModalVisible} animationType="fade" transparent onRequestClose={() => setEditModalVisible(false)}>
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
+                    <Animated.View entering={FadeInDown.duration(220)} style={styles.modalContent}>
                         <View style={styles.modalHeader}>
                             <Text style={styles.modalTitle}>Profili Düzenle</Text>
                             <TouchableOpacity onPress={() => setEditModalVisible(false)} style={styles.modalCloseBtn}>
@@ -865,14 +866,14 @@ export default function ProfileScreen() {
                                 </TouchableOpacity>
                             </View>
                         </ScrollView>
-                    </View>
+                    </Animated.View>
                 </KeyboardAvoidingView>
             </Modal>
 
             {/* Change Password Modal */}
-            <Modal visible={pwModalVisible} animationType="slide" transparent onRequestClose={() => setPwModalVisible(false)}>
+            <Modal visible={pwModalVisible} animationType="fade" transparent onRequestClose={() => setPwModalVisible(false)}>
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
+                    <Animated.View entering={FadeInDown.duration(220)} style={styles.modalContent}>
                         <View style={styles.modalHeader}>
                             <Text style={styles.modalTitle}>Şifre Değiştir</Text>
                             <TouchableOpacity onPress={() => setPwModalVisible(false)} style={styles.modalCloseBtn}>
@@ -926,14 +927,14 @@ export default function ProfileScreen() {
                                 {savingPw ? <BrandLoader size={18} showBlur={false} /> : <Text style={styles.modalSaveText}>Güncelle</Text>}
                             </TouchableOpacity>
                         </View>
-                    </View>
+                    </Animated.View>
                 </KeyboardAvoidingView>
             </Modal>
 
             {/* Badge Detail Modal */}
             <Modal visible={Boolean(selectedBadge)} transparent animationType="fade" onRequestClose={() => setSelectedBadge(null)}>
                 <TouchableOpacity activeOpacity={1} onPress={() => setSelectedBadge(null)} style={styles.badgeModalOverlay}>
-                    <View style={styles.badgeModalCard}>
+                    <Animated.View entering={ZoomIn.duration(180)} style={styles.badgeModalCard}>
                         <Text style={{ fontSize: 42, marginBottom: 10 }}>{selectedBadge?.emoji}</Text>
                         <Text style={styles.badgeModalTitle}>{selectedBadge?.label}</Text>
                         <Text style={styles.badgeModalDesc}>{selectedBadge?.description}</Text>
@@ -957,7 +958,7 @@ export default function ProfileScreen() {
                                 {selectedBadge?.earned ? 'Kazanıldı' : 'Henüz Kazanılmadı'}
                             </Text>
                         </View>
-                    </View>
+                    </Animated.View>
                 </TouchableOpacity>
             </Modal>
         </Screen>

@@ -41,22 +41,24 @@ export function FlashcardRenderer({ item }: { item: any }) {
     }, [isFlipped, setIsFlipped]);
 
     return (
-        <div
+        <motion.div
+            whileTap={{ scale: 0.992 }}
+            transition={{ duration: 0.12 }}
             className="w-full max-w-2xl h-[420px] cursor-pointer"
             onClick={() => setIsFlipped(!isFlipped)}
-            style={{ perspective: '1000px' }}
+            style={{ perspective: '1200px' }}
         >
             <motion.div
                 className="relative w-full h-full"
                 initial={false}
                 animate={{ rotateY: isFlipped ? 180 : 0 }}
-                transition={{ duration: 0.55, type: "spring", stiffness: 260, damping: 22 }}
+                transition={{ type: "spring", stiffness: 260, damping: 24, mass: 0.9 }}
                 style={{ transformStyle: 'preserve-3d' }}
             >
                 {/* Front */}
                 <Card
-                    className="absolute w-full h-full flex flex-col items-center justify-center p-6 sm:p-8 text-center bg-[#121215] border border-white/[0.09] shadow-2xl rounded-3xl overflow-y-auto"
-                    style={{ backfaceVisibility: 'hidden' }}
+                    className="absolute w-full h-full flex flex-col items-center justify-center p-6 sm:p-8 text-center bg-[#121215] border border-white/[0.09] hover:border-white/[0.15] transition-colors shadow-2xl rounded-3xl overflow-y-auto"
+                    style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
                 >
                     <div className="flex flex-col items-center gap-4 select-none w-full">
                         <span className="text-xs px-3 py-1 rounded-full bg-[#18181b] border border-white/[0.08] text-zinc-400 font-semibold">
@@ -82,6 +84,7 @@ export function FlashcardRenderer({ item }: { item: any }) {
                     className="absolute w-full h-full flex flex-col items-center justify-center p-6 sm:p-8 text-center bg-[#18181b] border border-sky-500/30 shadow-2xl rounded-3xl overflow-y-auto"
                     style={{
                         backfaceVisibility: 'hidden',
+                        WebkitBackfaceVisibility: 'hidden',
                         transform: 'rotateY(180deg)'
                     }}
                 >
@@ -100,6 +103,6 @@ export function FlashcardRenderer({ item }: { item: any }) {
                     </div>
                 </Card>
             </motion.div>
-        </div>
+        </motion.div>
     );
 }

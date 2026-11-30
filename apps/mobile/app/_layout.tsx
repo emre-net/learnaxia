@@ -97,7 +97,7 @@ export default function RootLayout() {
                 <Stack.Screen name="index" options={{ headerShown: false }} />
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                 <Stack.Screen name="login" options={{ headerShown: false, animation: 'fade' }} />
-                <Stack.Screen name="create" options={{ presentation: 'modal', title: 'Create' }} />
+                <Stack.Screen name="create" options={{ presentation: 'modal', animation: 'slide_from_bottom', title: 'Create' }} />
                 <Stack.Screen name="study/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="study/daily" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="journey/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />

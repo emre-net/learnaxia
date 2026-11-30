@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, RefreshControl, AppState, StyleSheet } from 'react-native';
 import { Screen } from '@/components/ui/screen';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { TAB_SCREEN_CONTENT_BOTTOM } from '@/constants/layout';
 import { Ionicons } from '@expo/vector-icons';
@@ -201,7 +203,7 @@ export default function HomeScreen() {
 
         {/* 3. Hero: Kaldığın Yerden Devam Et */}
         {mostRecentModule ? (
-          <View style={styles.heroCard}>
+          <Animated.View entering={FadeInDown.delay(60).duration(240)} style={styles.heroCard}>
             <View style={styles.heroCardHeader}>
               <View style={styles.heroBadge}>
                 <Ionicons name="play" size={12} color="#38BDF8" style={{ marginRight: 4 }} />
@@ -232,8 +234,8 @@ export default function HomeScreen() {
                 )}
               </View>
 
-              <TouchableOpacity
-                activeOpacity={0.8}
+              <AnimatedPressable
+                scaleTo={0.94}
                 style={styles.heroPlayButton}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -242,11 +244,11 @@ export default function HomeScreen() {
               >
                 <Ionicons name="play" size={16} color="#09090B" />
                 <Text style={styles.heroPlayButtonText}>{isTr ? 'Hemen Çalış' : 'Study Now'}</Text>
-              </TouchableOpacity>
+              </AnimatedPressable>
             </View>
-          </View>
+          </Animated.View>
         ) : (
-          <View style={styles.emptyHeroCard}>
+          <Animated.View entering={FadeInDown.delay(60).duration(240)} style={styles.emptyHeroCard}>
             <View style={styles.emptyHeroLeft}>
               <Text style={styles.emptyHeroTitle}>
                 {isTr ? 'Bugün Yeni Bir Şey Öğren' : 'Learn Something New Today'}
@@ -256,23 +258,24 @@ export default function HomeScreen() {
                   ? 'İlk modülünü oluşturabilir, kamerayla soru çözdürebilir veya topluluk setlerini keşfedebilirsin.'
                   : 'Create your first module, solve a photo question with AI, or explore public sets.'}
               </Text>
-              <TouchableOpacity
-                activeOpacity={0.8}
+              <AnimatedPressable
+                scaleTo={0.95}
                 style={styles.emptyHeroBtn}
                 onPress={() => router.push('/create')}
               >
                 <Ionicons name="add" size={16} color="#09090B" />
                 <Text style={styles.emptyHeroBtnText}>{isTr ? 'İçerik Üret' : 'Create Content'}</Text>
-              </TouchableOpacity>
+              </AnimatedPressable>
             </View>
             <Ionicons name="school-outline" size={48} color="#27272A" />
-          </View>
+          </Animated.View>
         )}
 
         {/* 4. Zarif Momentum Şeridi */}
         {scoreData?.tier?.thisMonth && (
-          <TouchableOpacity
-            activeOpacity={0.8}
+          <Animated.View entering={FadeInDown.delay(110).duration(240)}>
+          <AnimatedPressable
+            scaleTo={0.98}
             style={styles.momentumCard}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -306,16 +309,17 @@ export default function HomeScreen() {
               <Text style={styles.momentumLinkText}>{isTr ? 'Sıralama' : 'Ranking'}</Text>
               <Ionicons name="chevron-forward" size={14} color="#38BDF8" />
             </View>
-          </TouchableOpacity>
+          </AnimatedPressable>
+          </Animated.View>
         )}
 
         {/* 5. Akıllı Tekrar & Odak Bileşenleri */}
-        <View style={styles.widgetWrapper}>
+        <Animated.View entering={FadeInDown.delay(150).duration(240)} style={styles.widgetWrapper}>
           <DailyReviewWidget />
-        </View>
-        <View style={styles.widgetWrapper}>
+        </Animated.View>
+        <Animated.View entering={FadeInDown.delay(190).duration(240)} style={styles.widgetWrapper}>
           <FocusWidget />
-        </View>
+        </Animated.View>
 
         {/* 6. Son Aktiviteler */}
         {recentModules.length > 0 && (

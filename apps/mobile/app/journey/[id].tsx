@@ -4,7 +4,7 @@ import { Screen } from '@/components/ui/screen';
 import { BrandLoader } from '@/components/ui/brand-loader';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { FadeIn, SlideInRight, Layout, useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOut, SlideInLeft, SlideInRight, useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { t, resolveTrueFalseAnswer } from '@learnaxia/shared';
 import { useLanguage } from '@/hooks/use-language';
@@ -77,6 +77,7 @@ export default function JourneyPlayerScreen() {
     const [generatingSlide, setGeneratingSlide] = useState(false);
     const [slideGenError, setSlideGenError] = useState(false);
     const [retryTrigger, setRetryTrigger] = useState(0);
+    const [slideDirection, setSlideDirection] = useState<1 | -1>(1);
 
     // Interactive peeking question state per slide
     const [selectedAnswers, setSelectedAnswers] = useState<Record<number, string>>({});
@@ -165,6 +166,7 @@ export default function JourneyPlayerScreen() {
         api.post(`/mobile/journeys/${id}/progress`, { slideIndex: nextIdx }).catch(() => {});
 
         if (currentIndex < journey.slides.length - 1) {
+            setSlideDirection(1);
             setCurrentIndex(nextIdx);
         } else {
             api.post(`/mobile/journeys/${id}/complete`).catch(() => {});
@@ -175,6 +177,7 @@ export default function JourneyPlayerScreen() {
     const prevSlide = useCallback(() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         if (currentIndex > 0) {
+            setSlideDirection(-1);
             setCurrentIndex((prev) => prev - 1);
         }
     }, [currentIndex]);
@@ -326,9 +329,8 @@ export default function JourneyPlayerScreen() {
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20 }}>
                 <Animated.View
                     key={currentIndex}
-                    entering={SlideInRight.duration(350)}
-                    exiting={FadeIn.duration(200)}
-                    layout={Layout.springify()}
+                    entering={slideDirection >= 0 ? SlideInRight.duration(260) : SlideInLeft.duration(260)}
+                    exiting={FadeOut.duration(150)}
                     style={{ paddingVertical: 20 }}
                 >
                     <Text style={styles.slideTitle}>{currentSlide.title}</Text>
@@ -384,7 +386,7 @@ export default function JourneyPlayerScreen() {
                             )}
 
                             {isRevealed && (
-                                <View style={styles.peekExplanationBox}>
+                                <Animated.View entering={FadeInDown.duration(220)} style={styles.peekExplanationBox}>
                                     {peeking.answer !== undefined && (
                                         <Text style={styles.peekAnswerLine}>
                                             Doğru Cevap:{' '}
@@ -396,7 +398,7 @@ export default function JourneyPlayerScreen() {
                                     {peeking.explanation && (
                                         <NativeRichText text={peeking.explanation} compact />
                                     )}
-                                </View>
+                                </Animated.View>
                             )}
                         </View>
                     )}

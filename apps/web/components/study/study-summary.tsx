@@ -11,6 +11,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { useSettingsStore } from "@/stores/settings-store";
 import { playStudySound } from "@/lib/audio";
 import { useEffect } from "react";
+import { motion } from "framer-motion";
 
 export function StudySummary() {
     const { correctCount, wrongCount, moduleId, endSession, isGuest, sessionId } = useStudyStore();
@@ -32,10 +33,22 @@ export function StudySummary() {
 
     return (
         <div className="min-h-screen flex items-center justify-center p-4 bg-[#09090b]">
-            <Card className="w-full max-w-lg p-8 text-center flex flex-col items-center gap-6 shadow-2xl border border-zinc-800 bg-[#121215] rounded-3xl">
+            <motion.div
+                initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                className="w-full max-w-lg"
+            >
+            <Card className="w-full p-8 text-center flex flex-col items-center gap-6 shadow-2xl border border-zinc-800 bg-[#121215] rounded-3xl">
                 <div className="relative">
                     <div className="absolute inset-0 bg-emerald-400 blur-2xl opacity-20 rounded-full"></div>
-                    <CheckCircle2 className="h-20 w-20 text-emerald-500 relative z-10 animate-bounce" />
+                    <motion.div
+                        initial={{ scale: 0.4, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ type: "spring", stiffness: 320, damping: 18, delay: 0.08 }}
+                    >
+                        <CheckCircle2 className="h-20 w-20 text-emerald-500 relative z-10" />
+                    </motion.div>
                 </div>
 
                 <div className="space-y-2">
@@ -140,6 +153,7 @@ export function StudySummary() {
                     </div>
                 )}
             </Card>
+            </motion.div>
         </div>
     );
 }

@@ -8,6 +8,7 @@ import { TAB_SCREEN_CONTENT_BOTTOM } from '@/constants/layout';
 import { BrandLoader } from '@/components/ui/brand-loader';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { t, MAIN_CATEGORIES, CATEGORIES, parseNoteContent } from '@learnaxia/shared';
 import { useLanguage } from '@/hooks/use-language';
 import { useDebounce } from '@/hooks/use-debounce';
@@ -385,6 +386,7 @@ export default function ExploreScreen() {
           <BrandLoader size="lg" />
         </View>
       ) : (
+        <Animated.View key={activeTab} entering={FadeIn.duration(180)} style={{ flex: 1 }}>
         <FlatList
           style={styles.list}
           data={items}
@@ -446,6 +448,7 @@ export default function ExploreScreen() {
             ) : null
           }
         />
+        </Animated.View>
       )}
     </Screen>
   );

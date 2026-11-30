@@ -1,6 +1,6 @@
 import { Tabs, useRouter, Redirect } from 'expo-router';
 import React from 'react';
-import { Platform, View, StyleSheet, TouchableOpacity } from 'react-native';
+import { Platform, View, StyleSheet } from 'react-native';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 
@@ -29,6 +29,8 @@ export default function TabLayout() {
         headerShown: false,
         tabBarShowLabel: false,
         tabBarButton: HapticTab,
+        animation: 'fade',
+        sceneStyle: { backgroundColor: '#09090B' },
         tabBarBackground: () => (
           Platform.OS === 'ios' ? (
             <BlurView intensity={90} tint="dark" style={StyleSheet.absoluteFill} />
@@ -84,13 +86,13 @@ export default function TabLayout() {
             </View>
           ),
           tabBarButton: (props) => (
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <HapticTab
+              {...props}
               style={[props.style, { transform: [{ translateY: -12 }] }]}
               onPress={handleCreatePress}
             >
               {props.children}
-            </TouchableOpacity>
+            </HapticTab>
           ),
         }}
       />

@@ -8,6 +8,8 @@ import { TAB_SCREEN_CONTENT_BOTTOM } from '@/constants/layout';
 import { BrandLoader } from '@/components/ui/brand-loader';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
 import { t, MAIN_CATEGORIES, parseNoteContent } from '@learnaxia/shared';
 import { useLanguage } from '@/hooks/use-language';
 import { useAuth } from '@/context/AuthContext';
@@ -215,6 +217,9 @@ export default function LibraryScreen() {
     ];
 
     const handleTabChange = (tab: TabType) => {
+        if (tab !== activeTab) {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        }
         setActiveTab(tab);
         setVisibleCount(PAGE_SIZE);
     };
@@ -594,6 +599,7 @@ export default function LibraryScreen() {
                 </View>
             )}
 
+            <Animated.View key={activeTab} entering={FadeIn.duration(180)} style={{ flex: 1 }}>
             <FlatList
                 style={styles.list}
                 data={pagedData}
@@ -677,6 +683,7 @@ export default function LibraryScreen() {
                 onEndReached={hasMore ? loadMore : undefined}
                 onEndReachedThreshold={0.3}
             />
+            </Animated.View>
 
             <SolutionModal
                 visible={solutionModalVisible}

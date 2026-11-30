@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Modal, FlatList } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { TOKEN_CONFIG, TokenTransactionRecord, getTokenTransactionLabel } from '@learnaxia/shared';
 import { useTokenWallet } from '@/hooks/use-token-wallet';
 import { useLanguage } from '@/hooks/use-language';
@@ -134,12 +135,12 @@ export function TokenWalletBanner({ variant = 'compact' }: TokenWalletBannerProp
 
             <Modal
                 visible={historyModalVisible}
-                animationType="slide"
+                animationType="fade"
                 transparent
                 onRequestClose={() => setHistoryModalVisible(false)}
             >
                 <View style={styles.modalOverlay}>
-                    <View style={styles.modalSheet}>
+                    <Animated.View entering={FadeInDown.duration(220)} style={styles.modalSheet}>
                         <View style={styles.modalHeader}>
                             <Text style={styles.modalTitle}>Jeton Hareketleri</Text>
                             <TouchableOpacity
@@ -180,7 +181,7 @@ export function TokenWalletBanner({ variant = 'compact' }: TokenWalletBannerProp
                                 )}
                             />
                         )}
-                    </View>
+                    </Animated.View>
                 </View>
             </Modal>
         </View>
