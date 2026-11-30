@@ -15,7 +15,6 @@ export function StudyControls({ onNext }: { onNext: (result: any) => void }) {
         currentIndex,
         mode,
         isFlipped,
-        setIsFlipped,
         selectedOption,
         feedback,
         setFeedback,
@@ -79,6 +78,21 @@ export function StudyControls({ onNext }: { onNext: (result: any) => void }) {
     // Handle Keyboard Shortcuts
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
+            const target = e.target;
+            if (
+                e.metaKey ||
+                e.ctrlKey ||
+                e.altKey ||
+                (target instanceof HTMLElement &&
+                    (target.tagName === "INPUT" ||
+                        target.tagName === "TEXTAREA" ||
+                        target.tagName === "SELECT" ||
+                        target.isContentEditable ||
+                        Boolean(target.closest('[contenteditable="true"]'))))
+            ) {
+                return;
+            }
+
             // QUIZ / MC / GAP / TRUE_FALSE: Next Question or Show Answer
             const itemType = currentItem.type as string;
             if (mode === 'QUIZ' || itemType === 'MC' || itemType === 'GAP' || itemType === 'TRUE_FALSE' || itemType === 'TF') {
@@ -95,29 +109,24 @@ export function StudyControls({ onNext }: { onNext: (result: any) => void }) {
                 // No need to return here, let it fall through if needed
             }
 
-            // FLASHCARD: Flip & Vote
-            if (mode !== 'QUIZ' && currentItem.type === 'FLASHCARD') {
-                if (e.code === 'Space') {
-                    e.preventDefault();
-                    if (!isFlipped) setIsFlipped(true);
-                } else if (isFlipped) {
-                    switch (e.code) {
-                        case 'ArrowLeft': handleRate(1); break; // Again
-                        case 'ArrowDown': handleRate(2); break; // Hard
-                        case 'ArrowUp': handleRate(4); break;   // Good 
-                        case 'ArrowRight': handleRate(5); break; // Easy
-                        case 'Digit1': handleRate(1); break;
-                        case 'Digit2': handleRate(2); break;
-                        case 'Digit3': handleRate(4); break;
-                        case 'Digit4': handleRate(5); break;
-                    }
+            // FLASHCARD: Vote when flipped (Space flip is handled cleanly by FlashcardRenderer)
+            if (mode !== 'QUIZ' && currentItem.type === 'FLASHCARD' && isFlipped) {
+                switch (e.code) {
+                    case 'ArrowLeft': handleRate(1); break; // Again
+                    case 'ArrowDown': handleRate(2); break; // Hard
+                    case 'ArrowUp': handleRate(4); break;   // Good 
+                    case 'ArrowRight': handleRate(5); break; // Easy
+                    case 'Digit1': handleRate(1); break;
+                    case 'Digit2': handleRate(2); break;
+                    case 'Digit3': handleRate(4); break;
+                    case 'Digit4': handleRate(5); break;
                 }
             }
         };
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [mode, isFlipped, feedback, selectedOption, setIsFlipped, handleRate, currentItem, handleNextItem, handleQuizStep]);
+    }, [mode, isFlipped, feedback, selectedOption, handleRate, currentItem, handleNextItem, handleQuizStep]);
 
     const itemType = currentItem.type as string;
     if (mode === 'QUIZ' || itemType === 'MC' || itemType === 'GAP' || itemType === 'TRUE_FALSE' || itemType === 'TF') {
