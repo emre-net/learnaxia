@@ -18,23 +18,41 @@ function getJwtSecret(): Uint8Array {
 
 function sanitizeRedirectUri(rawUri: string | null): string {
     const defaultUri = 'learnaxia://auth/callback';
-    if (!rawUri) return defaultUri;
+    if (!rawUri || /[\r\n<>\\"'\s]/.test(rawUri)) return defaultUri;
 
-    // Allowed schemes for deep linking to LearnAxia mobile
-    const allowedPrefixes = ['learnaxia://', 'exp://'];
-    const isAllowed = allowedPrefixes.some(prefix => rawUri.startsWith(prefix));
+    try {
+        const parsed = new URL(rawUri);
+        if (parsed.protocol === 'learnaxia:' || parsed.protocol === 'exp:') {
+            return rawUri;
+        }
+    } catch {
+        return defaultUri;
+    }
 
-    return isAllowed ? rawUri : defaultUri;
+    return defaultUri;
+}
+
+function escapeHtml(value: string): string {
+    return value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 function renderRedirectHtml(targetUrl: string, isError: boolean = false, errorMessage: string = '') {
+    const safeUrlAttr = escapeHtml(targetUrl);
+    const safeErrorMsg = escapeHtml(errorMessage);
+    const safeUrlScript = JSON.stringify(targetUrl).replace(/</g, '\\u003c');
+
     return `<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LearnAxia - ${isError ? 'Giriş Başarısız' : 'Giriş Başarılı'}</title>
-    ${!isError ? `<meta http-equiv="refresh" content="0;url=${targetUrl}" />` : ''}
+    ${!isError ? `<meta http-equiv="refresh" content="0;url=${safeUrlAttr}" />` : ''}
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -104,12 +122,12 @@ function renderRedirectHtml(targetUrl: string, isError: boolean = false, errorMe
     <div class="card">
         <div class="icon">${isError ? '✕' : '✓'}</div>
         <h1>${isError ? 'Giriş Başarısız' : 'Giriş Başarılı!'}</h1>
-        <p>${isError ? errorMessage : 'LearnAxia uygulamasına yönlendiriliyorsunuz. Uygulama otomatik açılmazsa aşağıdaki butona dokunun.'}</p>
-        <a href="${targetUrl}" class="btn">${isError ? 'Uygulamaya Geri Dön' : 'Uygulamayı Aç'}</a>
+        <p>${isError ? safeErrorMsg : 'LearnAxia uygulamasına yönlendiriliyorsunuz. Uygulama otomatik açılmazsa aşağıdaki butona dokunun.'}</p>
+        <a href="${safeUrlAttr}" class="btn">${isError ? 'Uygulamaya Geri Dön' : 'Uygulamayı Aç'}</a>
     </div>
     <script>
         (function() {
-            var url = ${JSON.stringify(targetUrl)};
+            var url = ${safeUrlScript};
             try {
                 window.location.replace(url);
             } catch(e) {

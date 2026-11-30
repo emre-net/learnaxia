@@ -12,6 +12,7 @@ const CreateCollectionSchema = z.object({
     isPublic: z.boolean().optional(),
     category: z.string().optional(),
     subCategory: z.string().optional(),
+    moduleIds: z.array(z.string()).optional(),
 }).superRefine((val, ctx) => {
     const isPub = val.isPublic ?? (val.visibility === "PUBLIC");
     if (isPub) {
@@ -39,12 +40,16 @@ export async function POST(req: Request) {
             isPublic: validatedData.isPublic ?? (validatedData.visibility === "PUBLIC"),
             category: validatedData.category,
             subCategory: validatedData.subCategory,
+            moduleIds: validatedData.moduleIds,
         });
 
         return NextResponse.json(collection, { status: 201 });
     } catch (error) {
         if (error instanceof z.ZodError) {
             return NextResponse.json({ error: "Validation Error", details: (error as z.ZodError).issues }, { status: 400 });
+        }
+        if (error instanceof Error && error.message.startsWith("BadRequest:")) {
+            return NextResponse.json({ error: error.message.replace(/^BadRequest:\s*/, "") }, { status: 400 });
         }
         console.error("Create Collection Error:", error);
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

@@ -21,10 +21,11 @@ const getModuleSchema = (t: any) => z.object({
     type: z.enum(["FLASHCARD", "MC", "GAP", "TRUE_FALSE"]),
     category: z.string().optional(),
     subCategory: z.string().optional(),
+    visibility: z.enum(["PUBLIC", "PRIVATE"]).default("PRIVATE"),
     isForkable: z.boolean().default(true),
     items: z.array(z.any()).default([])
 }).superRefine((data, ctx) => {
-    if (data.isForkable) {
+    if (data.visibility === "PUBLIC") {
         if (!data.category || data.category === "") {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
@@ -63,6 +64,7 @@ export function ManualCreationWizard() {
             title: "",
             description: "",
             type: "FLASHCARD",
+            visibility: "PRIVATE",
             isForkable: true,
             items: [],
             category: "",
@@ -87,7 +89,8 @@ export function ManualCreationWizard() {
                         title: data.title,
                         description: data.description || "",
                         type: data.type,
-                        isForkable: data.isForkable,
+                        visibility: data.visibility === "PUBLIC" ? "PUBLIC" : "PRIVATE",
+                        isForkable: data.isForkable ?? true,
                         category: data.category || "",
                         subCategory: data.subCategory || "",
                         items: data.items || []
@@ -106,7 +109,7 @@ export function ManualCreationWizard() {
     }, [editId, isEditMode, reset, toast, t]);
 
     const nextStep = async () => {
-        const isStepValid = await trigger(["title", "type", "isForkable", "category", "subCategory"]); // Only trigger required fields for step 1
+        const isStepValid = await trigger(["title", "type", "visibility", "category", "subCategory"]); // Only trigger required fields for step 1
 
         if (isStepValid) {
             setIsTransitioning(true); // Lock submission
@@ -156,7 +159,8 @@ export function ManualCreationWizard() {
                     title: data.title,
                     description: data.description,
                     type: data.type,
-                    isForkable: data.isForkable,
+                    visibility: data.visibility,
+                    isForkable: data.visibility === "PUBLIC" ? (data.isForkable ?? true) : false,
                     status: 'ACTIVE',
                     items: data.items, // Ensure items are sent
                     category: data.category,

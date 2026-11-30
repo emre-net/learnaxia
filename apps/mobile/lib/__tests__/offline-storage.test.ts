@@ -126,8 +126,22 @@ describe('OfflineStorageService Unit Tests', () => {
         expect(await OfflineStorageService.getPendingQueueCount()).toBe(0);
     });
 
-    it('clears all user offline caches on clearAllUserData while preserving non-user keys', async () => {
+    it('indexes and removes single notes via cacheSingleNote and removeCachedNote', async () => {
+        await OfflineStorageService.cacheNotes([{ id: 'note-1', title: 'Birinci' }]);
+        await OfflineStorageService.cacheSingleNote({ id: 'note-2', title: 'İkinci' });
+
+        let notes = await OfflineStorageService.getCachedNotes();
+        expect(notes.map((n) => n.id)).toEqual(['note-2', 'note-1']);
+
+        await OfflineStorageService.removeCachedNote('note-1');
+        notes = await OfflineStorageService.getCachedNotes();
+        expect(notes.map((n) => n.id)).toEqual(['note-2']);
+        expect(await OfflineStorageService.getCachedNote('note-1')).toBeNull();
+    });
+
+    it('clears all user offline caches including cached user profile on clearAllUserData while preserving non-user keys', async () => {
         mockStore.set('learnaxia_app_language', 'tr');
+        await OfflineStorageService.cacheUserProfile({ id: 'u1', handle: 'emre', email: 'e@test.com' });
         await OfflineStorageService.cacheModule({ id: 'm1', title: 'Test' });
         await OfflineStorageService.cacheNotes([{ id: 'n1', title: 'Not' }]);
         await OfflineStorageService.queueStudyAnswer({
@@ -138,9 +152,12 @@ describe('OfflineStorageService Unit Tests', () => {
             isCorrect: true,
         });
 
+        expect((await OfflineStorageService.getCachedUserProfile())?.handle).toBe('emre');
+
         await OfflineStorageService.clearAllUserData();
 
         expect(AsyncStorage.multiRemove).toHaveBeenCalled();
+        expect(await OfflineStorageService.getCachedUserProfile()).toBeNull();
         expect(await OfflineStorageService.getAllCachedModules()).toEqual([]);
         expect(await OfflineStorageService.getCachedNotes()).toEqual([]);
         expect(await OfflineStorageService.getPendingQueueCount()).toBe(0);

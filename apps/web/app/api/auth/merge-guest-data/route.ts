@@ -50,21 +50,49 @@ export async function POST(req: Request) {
         }
 
         const body = await req.json();
-        const { guestData } = MergeRequestSchema.parse(body);
+        const parsed = MergeRequestSchema.safeParse(body);
+        if (!parsed.success) {
+            return NextResponse.json({ error: "Invalid guest data", details: parsed.error.issues }, { status: 400 });
+        }
+        const { guestData } = parsed.data;
         const userId = session.user.id;
 
         // Fix #11: Wrap ALL merge operations in a single transaction
         const results = await prisma.$transaction(async (tx: any) => {
             const counts = { merged: 0, skipped: 0, sessions: 0, itemSessions: 0 };
 
+            const accessibleModuleCache = new Map<string, boolean>();
+            const isModuleAccessible = async (moduleId: string): Promise<boolean> => {
+                if (accessibleModuleCache.has(moduleId)) {
+                    return accessibleModuleCache.get(moduleId)!;
+                }
+                const mod = await tx.module.findUnique({
+                    where: { id: moduleId },
+                    select: { id: true, status: true, visibility: true, ownerId: true }
+                });
+                let allowed = false;
+                if (mod && mod.status !== 'ARCHIVED') {
+                    if (mod.visibility === 'PUBLIC' || mod.ownerId === userId) {
+                        allowed = true;
+                    } else {
+                        const access = await tx.userContentAccess.findUnique({
+                            where: { userId_resourceId: { userId, resourceId: moduleId } }
+                        });
+                        allowed = Boolean(access);
+                    }
+                }
+                accessibleModuleCache.set(moduleId, allowed);
+                return allowed;
+            };
+
             // --- 1. Merge Progress ---
             for (const local of guestData.progress) {
-                // Ensure item exists in DB to prevent foreign key errors (e.g. from virtual tutorial cards)
+                // Ensure item exists, belongs to module, and its module is accessible
                 const itemRecord = await tx.item.findUnique({
                     where: { id: local.itemId },
-                    select: { id: true }
+                    select: { id: true, moduleId: true }
                 });
-                if (!itemRecord) {
+                if (!itemRecord || itemRecord.moduleId !== local.moduleId || !(await isModuleAccessible(itemRecord.moduleId))) {
                     counts.skipped++;
                     continue;
                 }
@@ -124,18 +152,14 @@ export async function POST(req: Request) {
 
             // --- 2. Merge Sessions ---
             for (const s of guestData.sessions) {
-                // Ensure module exists in DB
-                const moduleRecord = await tx.module.findUnique({
-                    where: { id: s.moduleId },
-                    select: { id: true }
-                });
-                if (!moduleRecord) {
+                if (!(await isModuleAccessible(s.moduleId))) {
                     counts.skipped++;
                     continue;
                 }
 
                 const existingSession = await tx.learningSession.findUnique({
-                    where: { id: s.id }
+                    where: { id: s.id },
+                    select: { id: true }
                 });
 
                 if (!existingSession) {
@@ -155,13 +179,26 @@ export async function POST(req: Request) {
             if (guestData.itemSessions) {
                 for (const log of guestData.itemSessions) {
                     const existingLog = await tx.itemSession.findUnique({
-                        where: { id: log.id }
+                        where: { id: log.id },
+                        select: { id: true }
                     });
 
                     if (!existingLog) {
-                        const parentSession = await tx.learningSession.findUnique({ where: { id: log.sessionId } });
-                        const itemRecord = await tx.item.findUnique({ where: { id: log.itemId }, select: { id: true } });
-                        if (parentSession && itemRecord) {
+                        const parentSession = await tx.learningSession.findUnique({
+                            where: { id: log.sessionId },
+                            select: { id: true, userId: true, moduleId: true }
+                        });
+                        const itemRecord = await tx.item.findUnique({
+                            where: { id: log.itemId },
+                            select: { id: true, moduleId: true }
+                        });
+                        if (
+                            parentSession &&
+                            parentSession.userId === userId &&
+                            itemRecord &&
+                            itemRecord.moduleId === parentSession.moduleId &&
+                            (await isModuleAccessible(itemRecord.moduleId))
+                        ) {
                             await tx.itemSession.create({
                                 data: {
                                     id: log.id,

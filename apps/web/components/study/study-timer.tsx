@@ -10,6 +10,11 @@ export function StudyTimer() {
     const { showStudyTimer } = useSettingsStore();
 
     const [elapsedSeconds, setElapsedSeconds] = useState(0);
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
 
     useEffect(() => {
         if (!startTime) {
@@ -29,9 +34,8 @@ export function StudyTimer() {
         return () => clearInterval(interval);
     }, [startTime]);
 
-    // If disabled in settings, we don't render it, but elapsedSeconds technically still counts in React state.
-    // The actual system analytics backend time is calculated differently anyway so we just return null.
-    if (!showStudyTimer || !startTime) {
+    // Prevent SSR hydration mismatch from persisted Zustand settings
+    if (!mounted || !showStudyTimer || !startTime) {
         return null;
     }
 

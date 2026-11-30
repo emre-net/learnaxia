@@ -53,6 +53,7 @@ type JourneyData = {
     title: string;
     description: string | null;
     depth?: string;
+    status?: string;
     completedAt?: string | null;
     _count?: { slides: number };
     createdAt: string;
@@ -130,10 +131,8 @@ export default function LibraryScreen() {
                 OfflineStorageService.getAllCachedModules(),
                 OfflineStorageService.getCachedNotes(),
             ]);
-            if (cachedMods.length > 0 || cachedNotes.length > 0) {
-                setModules(cachedMods);
-                setNotes(cachedNotes);
-            }
+            setModules(cachedMods);
+            setNotes(cachedNotes);
             setIsOfflineFallback(true);
         } finally {
             const [pending, dead] = await Promise.all([
@@ -364,7 +363,7 @@ export default function LibraryScreen() {
                     <View style={[styles.badgeWrapper, { backgroundColor: 'rgba(168, 85, 247, 0.12)' }]}>
                         <Text style={[styles.badgeText, { color: '#A855F7' }]}>{t('library.tabs.journeys', language)}</Text>
                     </View>
-                    {item.completedAt && (
+                    {(item.status === 'COMPLETED' || Boolean(item.completedAt)) && (
                         <View style={{ backgroundColor: 'rgba(16, 185, 129, 0.15)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
                             <Text style={{ fontSize: 10, fontWeight: '700', color: '#10B981' }}>
                                 {language === 'tr' ? 'Tamamlandı' : 'Completed'}
@@ -554,8 +553,8 @@ export default function LibraryScreen() {
                                 rf === 'ALL'
                                     ? (language === 'tr' ? 'Tümü' : 'All')
                                     : rf === 'CREATED'
-                                        ? t('library.tabs.created', language)
-                                        : t('library.tabs.saved', language);
+                                        ? t('library.modulesTab.created', language)
+                                        : t('library.modulesTab.saved', language);
                             return (
                                 <TouchableOpacity
                                     key={rf}

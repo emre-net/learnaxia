@@ -225,8 +225,8 @@ const en = {
         }
     },
     creation: {
-        title: "Atölye: İnteraktif Üretim",
-        description: "Her konuyu veya belgeyi etkileşimli bir derse dönüştürün.",
+        title: "Workshop: Interactive Creation",
+        description: "Turn any topic or document into an interactive lesson.",
         wizardTitle: "Curriculum Wizard",
         wizardDescription: "Enter the topic, AI will generate the best learning path for you.",
         topicLabel: "Topic or Title",
@@ -482,6 +482,9 @@ const en = {
         categories: "Categories",
         allSubCategories: "All Topics"
     },
+    nav: {
+        create: "Create"
+    },
     common: {
         add: "Add",
         cancel: "Cancel",
@@ -492,6 +495,7 @@ const en = {
         save: "Save",
         delete: "Delete",
         edit: "Edit",
+        retry: "Retry",
         loading: "Loading...",
         error: "An error occurred",
         success: "Success",
@@ -769,7 +773,7 @@ const tr = {
         saveToLibrary: "Kitaplığa Kaydet",
         history: "Çözüm Geçmişi",
         noHistory: "Henüz hiç soru çözülmedi.",
-        scanAgain: "Yeni Taram",
+        scanAgain: "Yeni Tarama",
         errors: {
             blurry: "Görüntü çok bulanık veya okunamaz durumda. Lütfen daha net bir fotoğraf çekin.",
             noQuestion: "Görüntüde bir soru tespit edilemedi. Lütfen bir soru fotoğrafı yükleyin.",
@@ -1097,6 +1101,9 @@ const tr = {
         categories: "Kategoriler",
         allSubCategories: "Tüm Konular"
     },
+    nav: {
+        create: "Oluştur"
+    },
     common: {
         add: "Ekle",
         cancel: "Vazgeç",
@@ -1107,6 +1114,7 @@ const tr = {
         save: "Kaydet",
         delete: "Sil",
         edit: "Düzenle",
+        retry: "Tekrar Dene",
         loading: "Yükleniyor...",
         error: "Bir hata oluştu",
         success: "Başarılı",
@@ -1158,7 +1166,7 @@ const tr = {
             filter: "Filtre",
             noModules: "Henüz modül oluşturulmamış.",
             items: "{count} Öğe",
-            archived: "Arşiviendi",
+            archived: "Arşivlendi",
             seeConnections: "Bağlantılara Bak"
         },
         system: {
@@ -1178,7 +1186,7 @@ const tr = {
             },
             cleanup: {
                 title: "Tehlikeli Alan (Cleanup)",
-                description: "Tüm modülleri, öğeleri ve çalışma oturumlarını kalıcı olarak siler. Geri dönüşı yoktur.",
+                description: "Tüm modülleri, öğeleri ve çalışma oturumlarını kalıcı olarak siler. Geri dönüşü yoktur.",
                 button: "Veritabanını Sıfırla (DİKKAT!)"
             },
             cache: {
@@ -1187,7 +1195,7 @@ const tr = {
                 button: "Global Cache Purge"
             },
             confirm: "Bu işlemi gerçekleştirmek istediğinize emin misiniz?",
-            successRepair: "{count} kütühane kaydı başarıyla onarıldı.",
+            successRepair: "{count} kütüphane kaydı başarıyla onarıldı.",
             successReset: "Sistem içerikleri başarıyla sıfırlandı.",
             error: "Bir hata oluştu."
         }

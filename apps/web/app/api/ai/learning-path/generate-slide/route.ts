@@ -36,7 +36,11 @@ export async function POST(req: Request) {
         }
 
         const body = await req.json();
-        const { journeyId, topic, depth, language, item } = GenerateSlideSchema.parse(body);
+        const parsed = GenerateSlideSchema.safeParse(body);
+        if (!parsed.success) {
+            return NextResponse.json({ error: "Invalid request payload", details: parsed.error.issues }, { status: 400 });
+        }
+        const { journeyId, topic, depth, language, item } = parsed.data;
 
         // Verify ownership
         const userLibrary = await prisma.userJourneyLibrary.findFirst({
@@ -59,31 +63,38 @@ export async function POST(req: Request) {
         });
 
         if (existingSlide) {
-            return NextResponse.json({ success: true, slideId: existingSlide.id, message: "Slide already generated" });
+            return NextResponse.json({
+                success: true,
+                slideId: existingSlide.id,
+                slide: existingSlide,
+                message: "Slide already generated"
+            });
         }
 
         const provider = new OpenAIAIProvider();
 
-        const { result: slideResult, wallet } = await withTokenCharge(
+        const { result: newSlide, wallet } = await withTokenCharge(
             userId,
             "AI_JOURNEY_SLIDE",
-            () => provider.generateJourneySlide(item.title, topic, depth, language),
+            async () => {
+                const slideResult = await provider.generateJourneySlide(item.title, topic, depth, language);
+                return await prisma.learningSlide.create({
+                    data: {
+                        learningJourneyId: journeyId,
+                        order: item.order,
+                        title: slideResult.title,
+                        content: slideResult.content,
+                        ...(slideResult.peekingQuestion ? { peekingQuestion: slideResult.peekingQuestion } : {})
+                    }
+                });
+            },
             { journeyId, order: item.order }
         );
-
-        const newSlide = await prisma.learningSlide.create({
-            data: {
-                learningJourneyId: journeyId,
-                order: item.order,
-                title: slideResult.title,
-                content: slideResult.content,
-                ...(slideResult.peekingQuestion ? { peekingQuestion: slideResult.peekingQuestion } : {})
-            }
-        });
 
         return NextResponse.json({
             success: true,
             slideId: newSlide.id,
+            slide: newSlide,
             wallet,
         });
 

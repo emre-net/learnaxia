@@ -1,11 +1,11 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
     View, Text, FlatList, TouchableOpacity,
     RefreshControl, StyleSheet, Alert, Modal, ActivityIndicator, Image
 } from 'react-native';
 import { Screen } from '@/components/ui/screen';
 import { BrandLoader } from '@/components/ui/brand-loader';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
@@ -95,9 +95,11 @@ export default function ModuleDetailScreen() {
         }
     }, [id]);
 
-    useEffect(() => {
-        fetchModule();
-    }, [fetchModule]);
+    useFocusEffect(
+        useCallback(() => {
+            fetchModule();
+        }, [fetchModule])
+    );
 
     const onRefresh = useCallback(() => {
         setRefreshing(true);
@@ -157,7 +159,11 @@ export default function ModuleDetailScreen() {
         setLoadingCollections(true);
         try {
             const res = await api.get('/mobile/library');
-            setCollections(res.data?.collections || []);
+            const allCollections = res.data?.collections || [];
+            const ownedCollections = user?.id
+                ? allCollections.filter((c: any) => c.ownerId === user.id || c.owner?.id === user.id)
+                : allCollections;
+            setCollections(ownedCollections);
         } catch {
             setCollections([]);
         } finally {

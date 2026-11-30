@@ -1,4 +1,4 @@
-import { jwtVerify } from 'jose';
+import { jwtVerify, SignJWT } from 'jose';
 import prisma from '@/lib/prisma';
 
 // Secret validation is deferred to runtime (not module-load time)
@@ -59,6 +59,26 @@ export async function getMobileUser(req: Request) {
 export function extractBearerToken(header: string | null): string | null {
   if (!header || !header.startsWith('Bearer ')) return null;
   return header.split(' ')[1];
+}
+
+export async function signMobileAccessToken(user: {
+  id: string;
+  email: string | null;
+  name?: string | null;
+  role?: string | null;
+  tokenVersion: number;
+}): Promise<string> {
+  return await new SignJWT({
+    id: user.id,
+    email: user.email,
+    name: user.name ?? null,
+    role: user.role ?? 'USER',
+    tokenVersion: user.tokenVersion,
+  })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime('1d')
+    .sign(getJwtSecret());
 }
 
 export async function verifyMobileAccessToken(token: string) {

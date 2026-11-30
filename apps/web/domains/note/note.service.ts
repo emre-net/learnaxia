@@ -21,26 +21,59 @@ export class NoteService {
      * Verifies user access to the module if moduleId is provided.
      */
     static async create(userId: string, dto: CreateNoteDto) {
-        // If linked to a module, verify access
-        if (dto.moduleId) {
-            const access = await prisma.userContentAccess.findFirst({
-                where: {
-                    userId: userId,
-                    resourceId: dto.moduleId,
-                }
+        const hasModuleAccess = async (moduleId: string) => {
+            const dbModule = await prisma.module.findUnique({
+                where: { id: moduleId },
+                select: { visibility: true, ownerId: true, status: true }
             });
 
-            if (!access) {
-                const dbModule = await prisma.module.findUnique({
-                    where: { id: dto.moduleId },
-                    select: { isForkable: true, ownerId: true }
+            if (!dbModule || dbModule.status === 'ARCHIVED') {
+                throw new Error("Module not found");
+            }
+
+            if (dbModule.visibility !== "PUBLIC" && dbModule.ownerId !== userId) {
+                const access = await prisma.userContentAccess.findFirst({
+                    where: { userId, resourceId: moduleId }
                 });
-
-                if (!dbModule) throw new Error("Module not found");
-
-                if (!dbModule.isForkable && dbModule.ownerId !== userId) {
+                if (!access) {
                     throw new Error("Access Denied: Cannot take notes on a private module you do not own.");
                 }
+            }
+        };
+
+        // If linked to a module, verify access
+        if (dto.moduleId) {
+            await hasModuleAccess(dto.moduleId);
+        }
+
+        // If linked to an item, verify item existence, module consistency, and access
+        if (dto.itemId) {
+            const item = await prisma.item.findUnique({
+                where: { id: dto.itemId },
+                select: { id: true, moduleId: true }
+            });
+            if (!item) {
+                throw new Error("Item not found");
+            }
+            if (dto.moduleId && item.moduleId !== dto.moduleId) {
+                throw new Error("Access Denied: Item does not belong to the specified module.");
+            }
+            if (!dto.moduleId) {
+                await hasModuleAccess(item.moduleId);
+            }
+        }
+
+        // If linked to a solved question, verify ownership
+        if (dto.solvedQuestionId) {
+            const solvedQuestion = await prisma.solvedQuestion.findUnique({
+                where: { id: dto.solvedQuestionId },
+                select: { id: true, userId: true }
+            });
+            if (!solvedQuestion) {
+                throw new Error("Solved question not found");
+            }
+            if (solvedQuestion.userId !== userId) {
+                throw new Error("Access Denied: Cannot take notes on another user's solved question.");
             }
         }
 

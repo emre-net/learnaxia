@@ -114,22 +114,50 @@ export function ItemEditorSheet({
 
         let finalAnswer = answer.trim();
         const finalSolution = solution.trim();
-        const finalOptions = type === 'MC' ? options.filter(Boolean) : undefined;
+        const finalOptions =
+            type === 'MC'
+                ? options.map((opt) => opt.trim()).filter(Boolean)
+                : undefined;
+
+        if (type === 'MC') {
+            if (!finalOptions || finalOptions.length < 2) {
+                toast({
+                    title: t('common.error'),
+                    description: "Çoktan seçmeli sorular için en az 2 geçerli seçenek gereklidir.",
+                    variant: "destructive"
+                });
+                return;
+            }
+            if (!finalOptions.includes(finalAnswer)) {
+                finalAnswer = finalOptions[0];
+            }
+        }
+
         const finalQuestion = question.trim();
         let gapAnswers: string[] | undefined;
 
         if (type === 'GAP') {
             const matches = finalQuestion.match(/\{\{(.*?)\}\}/g) || [];
             gapAnswers = matches.map(m => m.slice(2, -2).trim());
+            if (gapAnswers.some(a => !a)) {
+                toast({
+                    title: t('common.error'),
+                    description: t('creation.itemEditor.errorNoGaps'),
+                    variant: "destructive"
+                });
+                return;
+            }
             finalAnswer = gapAnswers[0] || "";
         }
 
+        const trimmedImg = image.trim() || undefined;
         const content: Record<string, any> = {
             question: finalQuestion,
             answer: finalAnswer,
             solution: finalSolution || undefined,
             explanation: finalSolution || undefined,
-            image: image.trim() || undefined,
+            image: trimmedImg,
+            imageUrl: trimmedImg,
         };
 
         if (type === 'FLASHCARD') {

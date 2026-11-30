@@ -113,7 +113,7 @@ export class ProgressService {
             }
 
             // 5. Scoring: StudySessionLog + ContentAdoptionLog (fire-and-forget)
-            const { wasDue, wasOnTime } = isSm2OnTime(prevSM2?.nextReviewAt);
+            const { wasDue, wasOnTime, wasEarly } = isSm2OnTime(prevSM2?.nextReviewAt);
 
             // Module sahibini bul (content adoption için)
             const moduleOwner = await tx.module.findUnique({
@@ -131,6 +131,7 @@ export class ProgressService {
                 durationMs: data.durationMs,
                 sm2WasDue: wasDue,
                 sm2WasOnTime: wasOnTime,
+                sm2WasEarly: wasEarly,
             });
 
             if (moduleOwner && moduleOwner.ownerId !== userId) {

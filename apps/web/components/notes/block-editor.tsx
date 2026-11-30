@@ -32,8 +32,12 @@ export function BlockEditor({ initialContent, onChange, readOnly = false }: Bloc
     const [activePath, setActivePath] = useState<DrawingPath | null>(null);
     const svgRef = useRef<SVGSVGElement | null>(null);
     const lastPointRef = useRef<{ x: number; y: number } | null>(null);
+    const lastEmittedRef = useRef<string | null>(null);
 
     useEffect(() => {
+        if (initialContent !== undefined && initialContent === lastEmittedRef.current) {
+            return;
+        }
         if (!initialContent) {
             setInitialBlocks(undefined);
             return;
@@ -105,11 +109,12 @@ export function BlockEditor({ initialContent, onChange, readOnly = false }: Bloc
     const emitCombinedChange = useCallback(
         (nextDrawing: DrawingCanvasData | null) => {
             const documentJson = JSON.stringify(editor.document);
-            if (nextDrawing && nextDrawing.paths.length > 0) {
-                onChange(JSON.stringify({ text: documentJson, drawing: nextDrawing }));
-            } else {
-                onChange(documentJson);
-            }
+            const serialized =
+                nextDrawing && nextDrawing.paths.length > 0
+                    ? JSON.stringify({ text: documentJson, drawing: nextDrawing })
+                    : documentJson;
+            lastEmittedRef.current = serialized;
+            onChange(serialized);
         },
         [editor, onChange]
     );

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { FileText, BookOpen } from "lucide-react";
+import { FileText, BookOpen, PenTool } from "lucide-react";
 import Link from "next/link";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,15 +9,19 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useInView } from "react-intersection-observer";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
+import { parseNoteContent } from "@learnaxia/shared";
+import { cn } from "@/lib/utils";
 
 interface NotesTabProps {
     viewMode: 'grid' | 'list';
+    searchQuery?: string;
     dictionary: any;
 }
 
 export function NotesTab({
     viewMode,
+    searchQuery = "",
     dictionary
 }: NotesTabProps) {
     const { ref, inView } = useInView();
@@ -46,7 +50,21 @@ export function NotesTab({
         }
     }, [inView, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-    const items = data ? data.pages.flatMap(page => page.items) : [];
+    const items = useMemo(() => (data ? data.pages.flatMap(page => page.items) : []), [data]);
+    const filteredItems = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return items;
+        return items.filter((note: any) => {
+            const parsed = parseNoteContent(note.content);
+            return (
+                (note.title || "").toLowerCase().includes(q) ||
+                parsed.plainText.toLowerCase().includes(q) ||
+                (note.module?.title || "").toLowerCase().includes(q) ||
+                (note.solvedQuestion?.questionText || "").toLowerCase().includes(q)
+            );
+        });
+    }, [items, searchQuery]);
+
     if (isLoading) {
         return (
             <div className={viewMode === 'grid' ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" : "flex flex-col gap-4"}>
@@ -57,57 +75,75 @@ export function NotesTab({
         );
     }
 
-    if (!isLoading && items.length === 0) {
+    if (!isLoading && filteredItems.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center min-h-[400px] border border-dashed rounded-lg p-8 text-center">
-                <FileText className="h-10 w-10 text-muted-foreground opacity-50 mb-4" />
-                <h3 className="text-lg font-semibold">{dictionary.library.notes.noNotes}</h3>
+            <div className="flex flex-col items-center justify-center min-h-[360px] border border-dashed border-zinc-800 bg-[#121215]/70 rounded-2xl p-8 text-center">
+                <FileText className="h-10 w-10 text-zinc-500 mb-4" />
+                <h3 className="text-lg font-semibold text-zinc-100">
+                    {searchQuery ? dictionary.common.noResults : dictionary.library.notes.noNotes}
+                </h3>
             </div>
         );
     }
 
     return (
         <div className="space-y-4">
-            {items.map((note) => (
-                <Link href={`/dashboard/notes/${note.id}`} key={note.id} className="block group">
-                    <Card className="hover:border-primary/50 transition-all hover:shadow-md cursor-pointer">
-                        <CardHeader className="p-4 pb-2">
-                            <div className="flex items-center justify-between">
-                                <Badge variant="secondary" className="text-[10px]">
-                                    {note.moduleId ? dictionary.library.notes.moduleNote : dictionary.library.notes.aiSolution}
-                                </Badge>
-                                <span className="text-[10px] text-muted-foreground">
-                                    {new Date(note.updatedAt).toLocaleDateString()}
-                                </span>
-                            </div>
-                            <CardTitle className="text-sm mt-2 group-hover:text-primary transition-colors">{note.title || "Adsız Not"}</CardTitle>
-                        </CardHeader>
-                        <CardContent className="p-4 pt-0">
-                            <p className="text-sm text-muted-foreground line-clamp-3">
-                                {(() => {
-                                    try {
-                                        const parsed = JSON.parse(note.content);
-                                        if (Array.isArray(parsed)) {
-                                            return parsed
-                                                .map((b: any) => (Array.isArray(b.content) ? b.content.map((c: any) => c.text || "").join("") : ""))
-                                                .filter(Boolean)
-                                                .join(" ") || "...";
-                                        }
-                                        if (parsed && typeof parsed === 'object') {
-                                            return parsed.text || "...";
-                                        }
-                                    } catch { }
-                                    return note.content?.replace(/<[^>]*>?/gm, '') || "...";
-                                })()}
-                            </p>
-                            <div className="mt-3 text-[10px] font-medium text-primary flex items-center gap-1">
-                                <BookOpen className="h-3 w-3" />
-                                {note.module?.title || note.solvedQuestion?.questionText.substring(0, 30) + "..."}
-                            </div>
-                        </CardContent>
-                    </Card>
-                </Link>
-            ))}
+            <div className={cn(
+                viewMode === 'grid'
+                    ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
+                    : "flex flex-col gap-3"
+            )}>
+                {filteredItems.map((note: any) => {
+                    const parsed = parseNoteContent(note.content);
+                    const snippet = parsed.plainText.trim() || (parsed.drawing ? "El yazısı / çizim içeren not" : "...");
+                    const sourceBadge = note.moduleId
+                        ? dictionary.library.notes.moduleNote
+                        : note.solvedQuestionId
+                        ? dictionary.library.notes.aiSolution
+                        : dictionary.library.types.note;
+                    const sourceTitle = note.module?.title
+                        || (note.solvedQuestion?.questionText ? `${note.solvedQuestion.questionText.substring(0, 36)}...` : null);
+
+                    return (
+                        <Link href={`/dashboard/notes/${note.id}`} key={note.id} className="block group">
+                            <Card className="h-full bg-[#121215] border-white/[0.08] hover:border-sky-500/40 transition-colors cursor-pointer">
+                                <CardHeader className="p-4 pb-2">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-1.5">
+                                            <Badge variant="secondary" className="text-[10px] bg-[#18181b] text-zinc-300 border border-white/[0.06]">
+                                                {sourceBadge}
+                                            </Badge>
+                                            {parsed.drawing && (
+                                                <Badge variant="outline" className="text-[10px] border-sky-500/30 text-sky-400 gap-1">
+                                                    <PenTool className="h-2.5 w-2.5" />
+                                                    Çizim
+                                                </Badge>
+                                            )}
+                                        </div>
+                                        <span className="text-[10px] text-zinc-500">
+                                            {new Date(note.updatedAt).toLocaleDateString('tr-TR')}
+                                        </span>
+                                    </div>
+                                    <CardTitle className="text-sm mt-2 text-zinc-100 group-hover:text-sky-400 transition-colors line-clamp-1">
+                                        {note.title || dictionary.library.notes.untitledNote}
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent className="p-4 pt-0">
+                                    <p className="text-sm text-zinc-400 line-clamp-3">
+                                        {snippet}
+                                    </p>
+                                    {sourceTitle && (
+                                        <div className="mt-3 text-[11px] font-medium text-sky-400 flex items-center gap-1 truncate">
+                                            <BookOpen className="h-3 w-3 shrink-0" />
+                                            <span className="truncate">{sourceTitle}</span>
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        </Link>
+                    );
+                })}
+            </div>
 
             {hasNextPage && (
                 <div ref={ref} className="flex justify-center py-8">

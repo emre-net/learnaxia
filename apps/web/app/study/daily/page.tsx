@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStudyStore } from "@/stores/study-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -22,12 +22,18 @@ import { Badge } from "@/components/ui/badge";
 function DailyStudyInterface() {
     const { items, currentIndex, mode, nextItem, sessionId, sessionMap } = useStudyStore();
     const currentItem = items[currentIndex];
+    const cardStartRef = useRef<number>(Date.now());
+
+    useEffect(() => {
+        cardStartRef.current = Date.now();
+    }, [currentItem?.id]);
 
     if (!currentItem) {
         return <StudySummary />;
     }
 
     const handleNext = async (result: any) => {
+        const elapsedMs = Math.min(300_000, Math.max(500, Date.now() - cardStartRef.current));
         try {
             const targetSessionId =
                 (currentItem?.moduleId && sessionMap?.[currentItem.moduleId]) ||
@@ -40,7 +46,7 @@ function DailyStudyInterface() {
                     sessionId: targetSessionId,
                     itemId: result.itemId,
                     quality: result.quality,
-                    durationMs: 1500
+                    durationMs: elapsedMs
                 })
             });
         } catch (error) {

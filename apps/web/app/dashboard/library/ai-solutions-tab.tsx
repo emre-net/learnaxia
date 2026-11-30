@@ -13,6 +13,7 @@ interface AiSolutionsTabProps {
     solutions: any[] | undefined;
     isLoading: boolean;
     viewMode: 'grid' | 'list';
+    searchQuery?: string;
     dictionary: any;
 }
 
@@ -20,6 +21,7 @@ export function AiSolutionsTab({
     solutions,
     isLoading,
     viewMode,
+    searchQuery = "",
     dictionary
 }: AiSolutionsTabProps) {
     const queryClient = useQueryClient();
@@ -50,28 +52,39 @@ export function AiSolutionsTab({
         );
     }
 
-    if (!solutions || solutions.length === 0) {
+    const q = searchQuery.trim().toLowerCase();
+    const filteredSolutions = (solutions || []).filter((solution) =>
+        !q ||
+        (solution.questionText || "").toLowerCase().includes(q) ||
+        (solution.solution || "").toLowerCase().includes(q)
+    );
+
+    if (filteredSolutions.length === 0) {
         return (
             <div className="flex flex-col items-center justify-center min-h-[360px] border border-dashed border-zinc-800 bg-[#121215]/70 rounded-2xl p-8 text-center">
                 <Brain className="h-10 w-10 text-zinc-500 mb-4" />
-                <h3 className="text-lg font-semibold text-zinc-100">{dictionary.solvePhoto.noHistory}</h3>
-                <Button asChild className="mt-4 bg-[#f4f4f5] hover:bg-zinc-200 text-zinc-950 font-semibold">
-                    <Link href="/dashboard/create/solve-photo">Soru Çözmeye Başla</Link>
-                </Button>
+                <h3 className="text-lg font-semibold text-zinc-100">
+                    {q ? dictionary.common.noResults : dictionary.solvePhoto.noHistory}
+                </h3>
+                {!q && (
+                    <Button asChild className="mt-4 bg-[#f4f4f5] hover:bg-zinc-200 text-zinc-950 font-semibold">
+                        <Link href="/dashboard/create/solve-photo">Soru Çözmeye Başla</Link>
+                    </Button>
+                )}
             </div>
         );
     }
 
     return (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {solutions.map((solution) => {
+        <div className={viewMode === 'grid' ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" : "flex flex-col gap-4"}>
+            {filteredSolutions.map((solution) => {
                 const hasValidImage =
                     typeof solution.imageUrl === "string" &&
                     (solution.imageUrl.startsWith("http") || solution.imageUrl.startsWith("data:image/"));
 
                 return (
-                    <Card key={solution.id} className="overflow-hidden bg-[#121215] border-white/[0.08] hover:border-sky-500/40 transition-colors flex flex-col justify-between">
-                        <div className="aspect-video relative bg-[#18181b] flex items-center justify-center overflow-hidden">
+                    <Card key={solution.id} className={`overflow-hidden bg-[#121215] border-white/[0.08] hover:border-sky-500/40 transition-colors flex ${viewMode === 'list' ? 'flex-row items-center' : 'flex-col justify-between'}`}>
+                        <div className={viewMode === 'list' ? "w-28 h-24 shrink-0 relative bg-[#18181b] flex items-center justify-center overflow-hidden" : "aspect-video relative bg-[#18181b] flex items-center justify-center overflow-hidden"}>
                             {hasValidImage ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img src={solution.imageUrl} alt="Soru" className="w-full h-full object-cover" />

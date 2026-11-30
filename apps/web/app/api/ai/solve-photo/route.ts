@@ -53,6 +53,11 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: "Yalnızca resim dosyaları desteklenmektedir." }, { status: 400 });
         }
 
+        const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+        if (file.size > MAX_IMAGE_BYTES) {
+            return NextResponse.json({ error: "Görsel boyutu en fazla 10MB olabilir." }, { status: 413 });
+        }
+
         const bytes = await file.arrayBuffer();
         const buffer = Buffer.from(bytes);
 

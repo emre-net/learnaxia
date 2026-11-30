@@ -23,6 +23,12 @@ describe('Shared Content, Notes, Study & Math Utilities', () => {
             const brackets = parseGapSegments('Su formülü [H2O] şeklindedir.');
             expect(brackets.answers).toEqual(['H2O']);
             expect(brackets.segments[1]).toEqual({ type: 'gap', content: 'H2O', gapIndex: 0 });
+
+            const inlineOverStale = parseGapSegments('Türkiye başkenti {{Ankara}} şehridir.', ['İstanbul']);
+            expect(inlineOverStale.answers).toEqual(['Ankara']);
+
+            const blankWithExplicit = parseGapSegments('Türkiye başkenti {{___}} şehridir.', ['Ankara']);
+            expect(blankWithExplicit.answers).toEqual(['Ankara']);
         });
 
         it('returns allCorrect=false when expectedAnswers list is empty', () => {
@@ -97,11 +103,29 @@ describe('Shared Content, Notes, Study & Math Utilities', () => {
 
             expect(serialized).toBe('Yeni mobil metin');
         });
+
+        it('extracts text recursively from nested BlockNote children and inline links', () => {
+            const nestedBlockNote = JSON.stringify([
+                {
+                    type: 'bulletListItem',
+                    content: [
+                        { type: 'text', text: 'Ana madde ' },
+                        { type: 'link', content: [{ type: 'text', text: 'Bağlantı' }] },
+                    ],
+                    children: [
+                        { type: 'paragraph', content: [{ type: 'text', text: 'Alt madde' }] },
+                    ],
+                },
+            ]);
+            const parsed = parseNoteContent(nestedBlockNote);
+            expect(parsed.isBlockNote).toBe(true);
+            expect(parsed.plainText).toBe('Ana madde Bağlantı\nAlt madde');
+        });
     });
 
     describe('formatLatexToUnicode & parseRichContentBlocks', () => {
-        it('formats common LaTeX fractions, roots, Greek symbols, and scripts to Unicode', () => {
-            const out = formatLatexToUnicode('$\\frac{a}{b} + \\sqrt{x^{2}} + \\alpha_{1}$');
+        it('formats common LaTeX fractions, roots, Greek symbols, whitespace braces, and scripts', () => {
+            const out = formatLatexToUnicode('$\\frac {a}{b} + \\sqrt {x^{2}} + \\alpha_{1}$');
             expect(out).toContain('(a)/(b)');
             expect(out).toContain('√(x²)');
             expect(out).toContain('α₁');
@@ -110,7 +134,7 @@ describe('Shared Content, Notes, Study & Math Utilities', () => {
             expect(nested).toContain('√((x²)/(y))');
         });
 
-        it('parses mixed HTML/Markdown into structured RichBlocks and InlineRuns', () => {
+        it('parses mixed HTML/Markdown and preserves HTML entities inside math expressions', () => {
             const blocks = parseRichContentBlocks(
                 '<h2>Fizik Kuralları</h2><ul><li><b>F = m × a</b> ve `v = x/t`</li></ul><blockquote>Not: Birim SI</blockquote>'
             );
@@ -122,6 +146,10 @@ describe('Shared Content, Notes, Study & Math Utilities', () => {
             const runs = parseInlineRuns(blocks[1].text);
             expect(runs.some((r) => r.bold && r.text === 'F = m × a')).toBe(true);
             expect(runs.some((r) => r.code && r.text === 'v = x/t')).toBe(true);
+
+            const comparison = parseRichContentBlocks('<p>$x &lt; y$ ve 0 &lt; a &lt; 5</p>');
+            expect(comparison).toHaveLength(1);
+            expect(comparison[0].text).toBe('x < y ve 0 < a < 5');
         });
     });
 });

@@ -27,11 +27,23 @@ export async function mergeUserSettings(
     userId: string,
     updater: (current: UserPreferencesSettings) => UserPreferencesSettings
 ): Promise<UserPreferencesSettings> {
-    const current = await getUserSettings(userId);
-    const next = updater(current);
-    await prisma.user.update({
-        where: { id: userId },
-        data: { settings: next as Prisma.InputJsonValue },
+    return await prisma.$transaction(async (tx) => {
+        const rows = await tx.$queryRaw<Array<{ settings: unknown }>>`
+            SELECT "settings"
+            FROM "User"
+            WHERE "id" = ${userId}
+            FOR UPDATE
+        `;
+        const rawSettings = rows[0]?.settings;
+        const current: UserPreferencesSettings =
+            rawSettings && typeof rawSettings === "object" && !Array.isArray(rawSettings)
+                ? (rawSettings as UserPreferencesSettings)
+                : {};
+        const next = updater(current);
+        await tx.user.update({
+            where: { id: userId },
+            data: { settings: next as Prisma.InputJsonValue },
+        });
+        return next;
     });
-    return next;
 }

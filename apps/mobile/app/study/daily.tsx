@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
     View, Text, TouchableOpacity, ScrollView,
     StyleSheet, StatusBar, KeyboardAvoidingView, Platform, Alert
@@ -22,6 +22,7 @@ import { MCCard } from '@/components/study/mc-card';
 import { TrueFalseCard } from '@/components/study/tf-card';
 import { GapCard } from '@/components/study/gap-card';
 import { FlashcardStage } from '@/components/study/flashcard-stage';
+import { OfflineStorageService } from '@/services/offline-storage.service';
 
 interface DailyStudyItem {
     id: string;
@@ -47,10 +48,10 @@ interface DailyStudyItem {
 }
 
 const SM2_BUTTONS = [
-    { quality: 1, key: 'study.again', fallback: 'Tekrar', color: '#FB7185', bg: 'rgba(244, 63, 94, 0.12)', border: 'rgba(244, 63, 94, 0.35)' },
-    { quality: 2, key: 'study.hard', fallback: 'Zor', color: '#FBBF24', bg: 'rgba(245, 158, 11, 0.12)', border: 'rgba(245, 158, 11, 0.35)' },
-    { quality: 4, key: 'study.good', fallback: 'İyi', color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.35)' },
-    { quality: 5, key: 'study.easy', fallback: 'Kolay', color: '#34D399', bg: 'rgba(16, 185, 129, 0.12)', border: 'rgba(16, 185, 129, 0.35)' },
+    { quality: 1, key: 'study.rate.again', fallback: 'Tekrar', color: '#FB7185', bg: 'rgba(244, 63, 94, 0.12)', border: 'rgba(244, 63, 94, 0.35)' },
+    { quality: 2, key: 'study.rate.hard', fallback: 'Zor', color: '#FBBF24', bg: 'rgba(245, 158, 11, 0.12)', border: 'rgba(245, 158, 11, 0.35)' },
+    { quality: 4, key: 'study.rate.good', fallback: 'İyi', color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.35)' },
+    { quality: 5, key: 'study.rate.easy', fallback: 'Kolay', color: '#34D399', bg: 'rgba(16, 185, 129, 0.12)', border: 'rgba(16, 185, 129, 0.35)' },
 ] as const;
 
 export default function DailyStudyScreen() {
@@ -71,6 +72,7 @@ export default function DailyStudyScreen() {
     const [sessionComplete, setSessionComplete] = useState(false);
     const [correctCount, setCorrectCount] = useState(0);
     const [totalAnswered, setTotalAnswered] = useState(0);
+    const gradingLockRef = useRef(false);
 
     useEffect(() => {
         if (loading || sessionComplete || !showTimer) return;
@@ -123,6 +125,15 @@ export default function DailyStudyScreen() {
                     durationMs,
                 }).catch((err) => {
                     if (__DEV__) console.error('[DailyStudyScreen] Failed to log result:', err);
+                    if (item.moduleId) {
+                        OfflineStorageService.queueStudyAnswer({
+                            moduleId: item.moduleId,
+                            itemId: item.id,
+                            quality,
+                            durationMs,
+                            isCorrect,
+                        });
+                    }
                 });
             }
             return isCorrect;
@@ -131,6 +142,7 @@ export default function DailyStudyScreen() {
     );
 
     const advanceCard = useCallback(() => {
+        gradingLockRef.current = false;
         if (currentIndex < (studyModule?.items?.length || 0) - 1) {
             setCurrentIndex((prev) => prev + 1);
             setShowAnswer(false);
@@ -142,6 +154,8 @@ export default function DailyStudyScreen() {
 
     const gradeFlashcard = useCallback(
         (quality: number) => {
+            if (gradingLockRef.current) return;
+            gradingLockRef.current = true;
             const isCorrect = logItemAnswer(quality);
             if (isCorrect) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             else Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);

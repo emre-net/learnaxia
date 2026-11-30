@@ -24,7 +24,13 @@ export async function GET(req: Request) {
         }
 
         const recentSessions = await prisma.learningSession.findMany({
-            where: { userId },
+            where: {
+                userId,
+                module: {
+                    status: { not: 'ARCHIVED' },
+                    OR: [{ ownerId: userId }, { visibility: 'PUBLIC' }],
+                },
+            },
             orderBy: { startedAt: 'desc' },
             take: 10,
             select: {
@@ -63,6 +69,10 @@ export async function GET(req: Request) {
                 where: {
                     userId,
                     moduleId: { notIn: Array.from(seenModuleIds) },
+                    module: {
+                        status: { not: 'ARCHIVED' },
+                        OR: [{ ownerId: userId }, { visibility: 'PUBLIC' }],
+                    },
                 },
                 take: 5 - modules.length,
                 orderBy: { lastInteractionAt: 'desc' },

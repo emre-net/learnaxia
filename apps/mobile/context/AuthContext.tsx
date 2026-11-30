@@ -12,6 +12,7 @@ interface AuthContextType {
     register: (name: string | undefined, email: string, password?: string, handle?: string) => Promise<void>;
     loginWithTokens: (accessToken: string, refreshToken?: string) => Promise<void>;
     logout: () => Promise<void>;
+    forceLogout: () => Promise<void>;
     refreshProfile: () => Promise<void>;
 }
 
@@ -22,6 +23,7 @@ const AuthContext = createContext<AuthContextType>({
     register: async () => {},
     loginWithTokens: async () => {},
     logout: async () => {},
+    forceLogout: async () => {},
     refreshProfile: async () => {},
 });
 
@@ -77,10 +79,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             const res = await api.get('/mobile/user/profile');
             if (res.data) {
                 setUser(res.data);
+                OfflineStorageService.cacheUserProfile(res.data).catch(() => {});
             }
         } catch (error: any) {
             if (__DEV__) console.error('[AuthContext] refreshProfile error:', error);
-            if (error?.response?.status === 401) {
+            const status = error?.response?.status;
+            if (status === 401 || status === 403) {
                 await logout();
             }
         }
@@ -94,15 +98,30 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                     const res = await api.get('/mobile/user/profile');
                     if (res.data) {
                         setUser(res.data);
+                        OfflineStorageService.cacheUserProfile(res.data).catch(() => {});
                     } else {
-                        await clearAuthToken();
+                        await Promise.all([
+                            clearAuthToken(),
+                            OfflineStorageService.clearAllUserData(),
+                        ]);
                         setUser(null);
                     }
                 } else {
                     setUser(null);
                 }
-            } catch {
-                setUser(null);
+            } catch (error: any) {
+                const status = error?.response?.status;
+                if (status === 401 || status === 403) {
+                    await Promise.all([
+                        clearAuthToken().catch(() => {}),
+                        OfflineStorageService.clearAllUserData().catch(() => {}),
+                    ]);
+                    setUser(null);
+                } else {
+                    // Çevrimdışı veya geçici sunucu hatasında önbelleğe alınmış profili kullan
+                    const cachedUser = await OfflineStorageService.getCachedUserProfile();
+                    setUser(cachedUser ?? null);
+                }
             } finally {
                 setIsLoading(false);
             }
@@ -128,6 +147,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const { accessToken, refreshToken, user: userData } = res.data;
 
         await setAuthToken(accessToken, refreshToken);
+        if (userData) {
+            OfflineStorageService.cacheUserProfile(userData).catch(() => {});
+        }
         setUser(userData);
         router.replace('/(tabs)');
     };
@@ -145,6 +167,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const { accessToken, refreshToken, user: userData } = res.data;
 
         await setAuthToken(accessToken, refreshToken);
+        if (userData) {
+            OfflineStorageService.cacheUserProfile(userData).catch(() => {});
+        }
         setUser(userData);
         router.replace('/(tabs)');
     };
@@ -153,13 +178,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         await setAuthToken(accessToken, refreshToken);
         const res = await api.get('/mobile/user/profile');
         if (res.data) {
+            OfflineStorageService.cacheUserProfile(res.data).catch(() => {});
             setUser(res.data);
         }
         router.replace('/(tabs)');
     };
 
     return (
-        <AuthContext.Provider value={{ user, isLoading, login, register, loginWithTokens, logout: logoutWithConfirm, refreshProfile }}>
+        <AuthContext.Provider value={{ user, isLoading, login, register, loginWithTokens, logout: logoutWithConfirm, forceLogout: logout, refreshProfile }}>
             {children}
         </AuthContext.Provider>
     );

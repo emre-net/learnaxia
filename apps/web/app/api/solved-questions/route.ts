@@ -3,7 +3,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { getMobileUser } from "@/lib/auth/mobile-jwt";
 import prisma from "@/lib/prisma";
-import { NoteService } from "@/domains/note/note.service";
+import { z } from "zod";
+
+const SaveSolvedQuestionSchema = z.object({
+    questionText: z.string().trim().min(1, "Soru metni zorunludur.").max(20000),
+    solution: z.string().trim().min(1, "Çözüm metni zorunludur.").max(40000),
+    imageUrl: z.string().max(4000000).optional().default(""),
+    note: z.string().max(20000).optional(),
+});
 
 /**
  * Handle solved questions history and saving
@@ -53,32 +60,39 @@ export async function POST(req: NextRequest) {
         }
 
         if (!userId) return new NextResponse("Unauthorized", { status: 401 });
+        const currentUserId = userId;
 
-        const body = await req.json();
-        const { questionText, solution, imageUrl, note } = body;
-
-        if (!questionText || !solution) {
-            return NextResponse.json({ error: "Eksik veriler mevcut." }, { status: 400 });
+        const body = await req.json().catch(() => null);
+        const parsed = SaveSolvedQuestionSchema.safeParse(body);
+        if (!parsed.success) {
+            return NextResponse.json({ error: parsed.error.issues[0]?.message || "Eksik veriler mevcut." }, { status: 400 });
         }
+        const { questionText, solution, imageUrl, note } = parsed.data;
 
-        // 1. Save the solved question
-        const savedQuestion = await prisma.solvedQuestion.create({
-            data: {
-                userId,
-                questionText,
-                solution,
-                imageUrl: imageUrl || "",
-            }
-        });
-
-        // 2. If a note is provided, save it using the NoteService
-        if (note && note.trim()) {
-            await NoteService.create(userId, {
-                content: note,
-                solvedQuestionId: savedQuestion.id,
-                title: "AI Çözüm Notu"
+        const savedQuestion = await prisma.$transaction(async (tx) => {
+            const created = await tx.solvedQuestion.create({
+                data: {
+                    userId: currentUserId,
+                    questionText,
+                    solution,
+                    imageUrl: imageUrl || "",
+                }
             });
-        }
+
+            if (note && note.trim()) {
+                await tx.note.create({
+                    data: {
+                        userId: currentUserId,
+                        content: note.trim(),
+                        solvedQuestionId: created.id,
+                        title: "AI Çözüm Notu",
+                        visibility: "PRIVATE",
+                    }
+                });
+            }
+
+            return created;
+        });
 
         return NextResponse.json(savedQuestion);
 

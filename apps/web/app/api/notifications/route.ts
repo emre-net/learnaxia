@@ -37,6 +37,11 @@ export async function GET(req: Request) {
                     userId,
                     isRetired: false,
                     nextReviewAt: { lte: new Date() },
+                    item: {
+                        module: {
+                            status: { not: "ARCHIVED" },
+                        },
+                    },
                 },
             }),
             TokenService.getWalletSummary(userId),

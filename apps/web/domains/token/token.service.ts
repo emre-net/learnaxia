@@ -234,13 +234,17 @@ export class TokenService {
                 if (!row) return null;
 
                 const sameDay = row.dailyFreeResetAt >= todayStart;
+                const currentDailyUsed = Math.max(0, row.dailyFreeUsed);
                 const nextDailyUsed = sameDay
-                    ? Math.max(0, row.dailyFreeUsed - reservation.fromDaily)
+                    ? Math.max(0, currentDailyUsed - reservation.fromDaily)
                     : 0;
+                const restoredDaily = sameDay ? currentDailyUsed - nextDailyUsed : 0;
                 const nextBonus = Math.min(
-                    TOKEN_CONFIG.MAX_BONUS_TOKEN_BALANCE,
+                    TOKEN_CONFIG.MAX_BONUS_TOKEN_BALANCE * 2,
                     Math.max(0, row.aiBonusTokens) + reservation.fromBonus
                 );
+                const restoredBonus = nextBonus - Math.max(0, row.aiBonusTokens);
+                const restoredTotal = restoredDaily + restoredBonus;
 
                 await tx.user.update({
                     where: { id: userId },
@@ -264,7 +268,7 @@ export class TokenService {
                 await tx.tokenTransaction.create({
                     data: {
                         userId,
-                        amount: reservation.totalSpent,
+                        amount: restoredTotal,
                         balanceAfter: nextSummary.totalAvailable,
                         source: "REFUND",
                         action: reservation.action,

@@ -19,9 +19,32 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
 
         const { id: collectionId } = await props.params;
 
+        const collection = await prisma.collection.findUnique({
+            where: { id: collectionId },
+            select: { id: true, visibility: true, ownerId: true }
+        });
+
+        if (!collection) {
+            return NextResponse.json({ error: "Collection not found" }, { status: 404 });
+        }
+
+        if (collection.visibility !== 'PUBLIC' && collection.ownerId !== userId) {
+            const access = await prisma.userContentAccess.findUnique({
+                where: { userId_resourceId: { userId, resourceId: collectionId } }
+            });
+            if (!access) {
+                return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+            }
+        }
+
         await prisma.userCollectionLibrary.upsert({
             where: { userId_collectionId: { userId, collectionId } },
-            create: { userId, collectionId, role: 'SAVED', lastInteractionAt: new Date() },
+            create: {
+                userId,
+                collectionId,
+                role: collection.ownerId === userId ? 'OWNER' : 'SAVED',
+                lastInteractionAt: new Date()
+            },
             update: { lastInteractionAt: new Date() }
         });
 

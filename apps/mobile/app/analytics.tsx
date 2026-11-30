@@ -77,9 +77,9 @@ export default function AnalyticsScreen() {
         const days: { date: string; duration: number; dayLabel: string }[] = [];
         for (let offset = 6; offset >= 0; offset--) {
             const d = new Date();
-            d.setDate(d.getDate() - offset);
+            d.setUTCDate(d.getUTCDate() - offset);
             const iso = d.toISOString().split('T')[0];
-            const label = d.toLocaleDateString(isTr ? 'tr-TR' : 'en-US', { weekday: 'short' }).slice(0, 2);
+            const label = d.toLocaleDateString(isTr ? 'tr-TR' : 'en-US', { weekday: 'short', timeZone: 'UTC' }).slice(0, 2);
             days.push({
                 date: iso,
                 duration: rawMap.get(iso) || 0,

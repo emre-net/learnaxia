@@ -20,7 +20,7 @@ export function BasicInfoStep({ isEditMode }: { isEditMode?: boolean }) {
     const { control, watch, setValue } = useFormContext<ModuleFormData>();
     const selectedCategory = watch("category");
     const selectedType = watch("type");
-    const isPublic = watch("isForkable");
+    const isPublic = watch("visibility") === "PUBLIC";
 
     const contentTypes = [
         { id: "FLASHCARD", icon: GalleryVerticalEnd, label: t('creation.flashcardsLabel'), desc: t('creation.flashcardsDescription'), color: "blue" },
@@ -194,28 +194,32 @@ export function BasicInfoStep({ isEditMode }: { isEditMode?: boolean }) {
 
             <FormField
                 control={control}
-                name="isForkable"
+                name="visibility"
                 render={({ field }) => (
                     <FormItem className="space-y-4 pt-4">
                         <FormLabel className="text-sm font-bold text-foreground/80 uppercase tracking-wider">{t('creation.visibilityLabel')}</FormLabel>
                         <FormControl>
                             <RadioGroup
-                                onValueChange={(val) => field.onChange(val === "true")}
-                                defaultValue={field.value ? "true" : "false"}
+                                onValueChange={(val) => {
+                                    const nextVisibility = val === "PUBLIC" ? "PUBLIC" : "PRIVATE";
+                                    field.onChange(nextVisibility);
+                                    setValue("isForkable", nextVisibility === "PUBLIC");
+                                }}
+                                value={field.value}
                                 className="flex flex-col sm:flex-row gap-4"
                             >
-                                <FormItem className={`flex-1 flex items-start space-x-3 space-y-0 p-4 rounded-xl border-2 transition-all cursor-pointer ${field.value ? "border-primary bg-primary/5" : "border-muted-foreground/10 hover:border-muted-foreground/20"}`} onClick={() => field.onChange(true)}>
+                                <FormItem className={`flex-1 flex items-start space-x-3 space-y-0 p-4 rounded-xl border-2 transition-all cursor-pointer ${field.value === "PUBLIC" ? "border-primary bg-primary/5" : "border-muted-foreground/10 hover:border-muted-foreground/20"}`} onClick={() => { field.onChange("PUBLIC"); setValue("isForkable", true); }}>
                                     <FormControl>
-                                        <RadioGroupItem value="true" className="mt-1" />
+                                        <RadioGroupItem value="PUBLIC" className="mt-1" />
                                     </FormControl>
                                     <FormLabel className="font-normal cursor-pointer">
                                         <span className="font-bold text-sm block">{t('creation.public')}</span>
                                         <span className="text-muted-foreground text-[10px] leading-tight block mt-0.5">{t('creation.publicDescription')}</span>
                                     </FormLabel>
                                 </FormItem>
-                                <FormItem className={`flex-1 flex items-start space-x-3 space-y-0 p-4 rounded-xl border-2 transition-all cursor-pointer ${!field.value ? "border-primary bg-primary/5" : "border-muted-foreground/10 hover:border-muted-foreground/20"}`} onClick={() => field.onChange(false)}>
+                                <FormItem className={`flex-1 flex items-start space-x-3 space-y-0 p-4 rounded-xl border-2 transition-all cursor-pointer ${field.value !== "PUBLIC" ? "border-primary bg-primary/5" : "border-muted-foreground/10 hover:border-muted-foreground/20"}`} onClick={() => { field.onChange("PRIVATE"); setValue("isForkable", false); }}>
                                     <FormControl>
-                                        <RadioGroupItem value="false" className="mt-1" />
+                                        <RadioGroupItem value="PRIVATE" className="mt-1" />
                                     </FormControl>
                                     <FormLabel className="font-normal cursor-pointer">
                                         <span className="font-bold text-sm block">{t('creation.private')}</span>

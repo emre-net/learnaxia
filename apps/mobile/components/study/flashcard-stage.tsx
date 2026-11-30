@@ -41,6 +41,7 @@ export function FlashcardStage({
 }: FlashcardStageProps) {
     const flipProgress = useSharedValue(flipped ? 1 : 0);
     const dragX = useSharedValue(0);
+    const graded = useSharedValue(false);
 
     useEffect(() => {
         flipProgress.value = withTiming(flipped ? 1 : 0, { duration: 340 });
@@ -82,22 +83,26 @@ export function FlashcardStage({
                 .activeOffsetX([-20, 20])
                 .failOffsetY([-15, 15])
                 .onUpdate((e) => {
+                    if (graded.value) return;
                     dragX.value = e.translationX;
                 })
                 .onEnd((e) => {
+                    if (graded.value) return;
                     if (e.translationX > 105) {
-                        dragX.value = withTiming(420, { duration: 160 }, () => {
-                            runOnJS(onGrade)(4);
+                        graded.value = true;
+                        dragX.value = withTiming(420, { duration: 160 }, (finished) => {
+                            if (finished) runOnJS(onGrade)(4);
                         });
                     } else if (e.translationX < -105) {
-                        dragX.value = withTiming(-420, { duration: 160 }, () => {
-                            runOnJS(onGrade)(1);
+                        graded.value = true;
+                        dragX.value = withTiming(-420, { duration: 160 }, (finished) => {
+                            if (finished) runOnJS(onGrade)(1);
                         });
                     } else {
                         dragX.value = withSpring(0, { damping: 16, stiffness: 160 });
                     }
                 }),
-        [dragX, onGrade]
+        [dragX, graded, onGrade]
     );
 
     const hasValidImage = Boolean(imageUrl && (imageUrl.startsWith('data:') || imageUrl.startsWith('http')));
@@ -109,7 +114,7 @@ export function FlashcardStage({
                     <TouchableOpacity activeOpacity={0.96} onPress={onToggleFlip} style={styles.flashcard}>
                         <Animated.View style={[styles.cardFace, frontAnimStyle]}>
                             <View style={styles.label}>
-                                <Text style={styles.labelText}>{t('study.question', language)}</Text>
+                                <Text style={styles.labelText}>{t('study.questionLabel', language)}</Text>
                             </View>
                             {hasValidImage && (
                                 <View style={styles.cardImageWrap}>
@@ -124,14 +129,14 @@ export function FlashcardStage({
                             </ScrollView>
                             <View style={styles.tapHint}>
                                 <Ionicons name="sync-outline" size={14} color="#71717A" />
-                                <Text style={styles.tapHintText}>{t('study.tapToFlip', language)}</Text>
+                                <Text style={styles.tapHintText}>{t('study.flipHint', language)}</Text>
                             </View>
                         </Animated.View>
 
                         <Animated.View style={[styles.cardFace, styles.cardFaceBack, backAnimStyle]}>
                             <View style={[styles.label, { borderColor: 'rgba(56, 189, 248, 0.3)' }]}>
                                 <Text style={[styles.labelText, { color: '#38BDF8' }]}>
-                                    {t('study.answer', language)}
+                                    {t('study.answerLabel', language)}
                                 </Text>
                             </View>
                             <ScrollView
@@ -152,10 +157,10 @@ export function FlashcardStage({
                         </Animated.View>
 
                         <Animated.View style={[styles.swipeTagRight, rightOverlayStyle]} pointerEvents="none">
-                            <Text style={styles.swipeTagRightText}>İyi</Text>
+                            <Text style={styles.swipeTagRightText}>{t('study.rate.good', language)}</Text>
                         </Animated.View>
                         <Animated.View style={[styles.swipeTagLeft, leftOverlayStyle]} pointerEvents="none">
-                            <Text style={styles.swipeTagLeftText}>Tekrar</Text>
+                            <Text style={styles.swipeTagLeftText}>{t('study.rate.again', language)}</Text>
                         </Animated.View>
                     </TouchableOpacity>
                 </Animated.View>

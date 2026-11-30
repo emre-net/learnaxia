@@ -14,12 +14,18 @@ export async function GET(req: Request) {
 
         const now = new Date();
 
-        // Find all progress items that are due
+        // Find all progress items that are due (excluding archived or revoked private modules)
         const dueProgress = await prisma.sM2Progress.findMany({
             where: {
                 userId: user.id,
                 nextReviewAt: { lte: now },
-                isRetired: false
+                isRetired: false,
+                item: {
+                    module: {
+                        status: { not: "ARCHIVED" },
+                        OR: [{ ownerId: user.id }, { visibility: "PUBLIC" }],
+                    },
+                },
             },
             include: {
                 item: {

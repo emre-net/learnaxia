@@ -9,25 +9,33 @@ export interface ParsedNoteContent {
   drawing: DrawingCanvasData | null;
 }
 
-function extractTextFromBlockNoteArray(blocks: unknown[]): string {
-  return blocks
-    .map((rawBlock) => {
-      if (!rawBlock || typeof rawBlock !== 'object') return '';
-      const block = rawBlock as { content?: unknown };
-      if (typeof block.content === 'string') return block.content;
-      if (Array.isArray(block.content)) {
-        return block.content
-          .map((item) => {
-            if (!item || typeof item !== 'object') return '';
-            const span = item as { text?: unknown };
-            return typeof span.text === 'string' ? span.text : '';
-          })
-          .join('');
-      }
+function extractInlineText(content: unknown): string {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content
+    .map((item) => {
+      if (!item || typeof item !== 'object') return '';
+      const node = item as { text?: unknown; content?: unknown };
+      if (typeof node.text === 'string') return node.text;
+      if (node.content !== undefined) return extractInlineText(node.content);
       return '';
     })
-    .filter(Boolean)
-    .join('\n');
+    .join('');
+}
+
+function extractTextFromBlockNoteArray(blocks: unknown[]): string {
+  const lines: string[] = [];
+  for (const rawBlock of blocks) {
+    if (!rawBlock || typeof rawBlock !== 'object') continue;
+    const block = rawBlock as { content?: unknown; children?: unknown };
+    const ownText = extractInlineText(block.content);
+    if (ownText) lines.push(ownText);
+    if (Array.isArray(block.children) && block.children.length > 0) {
+      const childText = extractTextFromBlockNoteArray(block.children);
+      if (childText) lines.push(childText);
+    }
+  }
+  return lines.join('\n');
 }
 
 /**

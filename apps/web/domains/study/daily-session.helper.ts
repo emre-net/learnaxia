@@ -9,6 +9,12 @@ export async function startDailyStudySession(userId: string) {
             userId,
             nextReviewAt: { lte: now },
             isRetired: false,
+            item: {
+                module: {
+                    status: { not: "ARCHIVED" },
+                    OR: [{ ownerId: userId }, { visibility: "PUBLIC" }],
+                },
+            },
         },
         include: {
             item: true,

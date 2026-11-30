@@ -11,6 +11,7 @@ import { useEffect, useMemo } from "react";
 import Image from "next/image";
 import { playStudySound } from "@/lib/audio";
 import { RichMathText } from "@/components/shared/rich-math-text";
+import { shouldIgnoreKeyboardShortcut } from "@/lib/dom";
 
 export function QuizRenderer({ item }: { item: any }) {
     const {
@@ -28,15 +29,15 @@ export function QuizRenderer({ item }: { item: any }) {
 
     const c = item?.content || {};
     const actualC = c.content || c;
-    let questionText = actualC.question || actualC.Question || actualC.front || actualC.text || actualC.Text || "";
-    let answerText = actualC.answer || actualC.Answer || actualC.correct || actualC.Correct || actualC.back || "";
+    const rawQuestion = [actualC.question, actualC.Question, actualC.front, actualC.text, actualC.Text].find(
+        (v) => v !== undefined && v !== null && String(v).trim() !== ""
+    );
+    const rawAnswer = [actualC.answer, actualC.Answer, actualC.correct, actualC.Correct, actualC.back].find(
+        (v) => v !== undefined && v !== null && String(v).trim() !== ""
+    );
+    let questionText = rawQuestion !== undefined ? (typeof rawQuestion === "object" ? JSON.stringify(rawQuestion) : String(rawQuestion)) : "Soru metni bulunamadı";
+    const answerText = rawAnswer !== undefined ? (typeof rawAnswer === "object" ? JSON.stringify(rawAnswer) : String(rawAnswer)) : "Cevap bulunamadı";
     const imageUrl = actualC.image || actualC.imageUrl || "";
-
-    if (typeof questionText === "object") questionText = JSON.stringify(questionText);
-    if (typeof answerText === "object") answerText = JSON.stringify(answerText);
-
-    questionText = questionText || "Soru metni bulunamadı";
-    answerText = answerText || "Cevap bulunamadı";
 
     const options = useMemo(() => {
         const rawOptions = actualC.options || actualC.Options || [];
@@ -45,7 +46,7 @@ export function QuizRenderer({ item }: { item: any }) {
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (feedback) return;
+            if (feedback || shouldIgnoreKeyboardShortcut(e)) return;
             const index = parseInt(e.key, 10) - 1;
             if (!isNaN(index) && index >= 0 && index < options.length) {
                 const chosen = String(options[index]);

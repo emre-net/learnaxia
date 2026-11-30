@@ -395,10 +395,10 @@ export default function NewModuleScreen() {
                 while ((m = regex.exec(item.gapText)) !== null) {
                     matches.push(m[1].trim());
                 }
-                if (!item.gapText.trim() || matches.length === 0) {
+                if (!item.gapText.trim() || matches.length === 0 || matches.some((ans) => !ans)) {
                     Alert.alert(
                         'Eksik Bilgi',
-                        `Soru #${num} içinde en az bir {{kelime}} formatında boşluk olmalıdır.\n\nÖrnek: Başkentimiz {{Ankara}} şehridir.`
+                        `Soru #${num} içinde en az bir {{kelime}} formatında boşluk olmalıdır ve boşluk içi boş bırakılamaz.\n\nÖrnek: Başkentimiz {{Ankara}} şehridir.`
                     );
                     return;
                 }
@@ -432,6 +432,7 @@ export default function NewModuleScreen() {
                 await api.patch(`/modules/${editId}`, {
                     title: trimmedTitle,
                     description: description.trim() || '',
+                    type: moduleType,
                     visibility,
                     category: resolvedCategory,
                     subCategory: resolvedSub,
@@ -439,7 +440,7 @@ export default function NewModuleScreen() {
                     items: validatedItems,
                 });
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                router.replace(`/modules/${editId}` as any);
+                router.back();
             } else {
                 const res = await api.post('/modules', {
                     title: trimmedTitle,
@@ -577,6 +578,7 @@ export default function NewModuleScreen() {
                             style={styles.input}
                             placeholder="Modül Başlığı (en az 3 karakter)"
                             placeholderTextColor="#52525B"
+                            maxLength={100}
                             value={title}
                             onChangeText={setTitle}
                             editable={!saving}

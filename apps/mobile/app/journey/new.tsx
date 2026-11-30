@@ -108,11 +108,20 @@ export default function NewJourneyScreen() {
         setSaving(true);
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
+        const normalizedSyllabus = syllabus.map((step, idx) => ({
+            order: typeof step.order === 'number' ? step.order : idx + 1,
+            title: String(step.title || `Adım ${idx + 1}`).trim(),
+            overview: String(step.overview || '').trim(),
+            estimatedMinutes: typeof step.estimatedMinutes === 'number' && step.estimatedMinutes > 0
+                ? step.estimatedMinutes
+                : 5,
+        }));
+
         try {
             const startRes = await api.post('/ai/learning-path/start', {
                 topic: topic.trim(),
                 depth,
-                syllabus,
+                syllabus: normalizedSyllabus,
             });
 
             if (startRes.data?.journeyId) {

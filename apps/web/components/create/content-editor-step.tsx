@@ -124,7 +124,7 @@ export function ContentEditorStep() {
                                             </div>
                                             <div className="overflow-hidden">
                                                 <p className="font-bold text-foreground line-clamp-1 group-hover:text-primary transition-colors">
-                                                    {field.content?.question}
+                                                    {field.content?.question || field.content?.front || field.content?.statement || field.content?.text || t('study.untitledItem')}
                                                 </p>
                                                 <p className="text-xs text-muted-foreground line-clamp-1 italic mt-0.5">
                                                     {getAnswerDisplay(field)}

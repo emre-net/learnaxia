@@ -7,6 +7,7 @@ import { getStudyDictionary } from "@/lib/i18n/dictionaries";
 import { ArrowRight, Check, RotateCcw } from "lucide-react";
 import { useEffect, useCallback, useState } from "react";
 import { playStudySound } from "@/lib/audio";
+import { shouldIgnoreKeyboardShortcut } from "@/lib/dom";
 
 export function StudyControls({ onNext }: { onNext: (result: any) => void }) {
     const [isProcessing, setIsProcessing] = useState(false);
@@ -35,21 +36,20 @@ export function StudyControls({ onNext }: { onNext: (result: any) => void }) {
         onNext({
             itemId: currentItem.id,
             result: feedback === 'CORRECT' ? 'CORRECT' : 'WRONG',
-            quality: feedback === 'CORRECT' ? 5 : 1
+            quality: feedback === 'CORRECT' ? 4 : 1
         });
     }, [currentItem.id, feedback, onNext, isProcessing]);
 
     const handleRate = useCallback((quality: number) => {
         if (isProcessing) return;
         setIsProcessing(true);
-        // Quality: 0-1 (Wrong/Hard), 2-3 (Good/Ok), 4-5 (Easy/Perfect)
-        // Map to: "AGAIN", "HARD", "GOOD", "EASY"
+        // SM-2 quality >= 3 counts as passed/correct (matches ProgressService & Mobile)
         let result = "GOOD";
         if (quality <= 1) result = "AGAIN";
-        else if (quality <= 3) result = "HARD";
+        else if (quality < 3) result = "HARD";
         else if (quality >= 5) result = "EASY";
 
-        const isCorrect = quality > 1;
+        const isCorrect = quality >= 3;
         if (isCorrect) setCorrectCount(correctCount + 1);
         else setWrongCount(wrongCount + 1);
 
@@ -78,20 +78,7 @@ export function StudyControls({ onNext }: { onNext: (result: any) => void }) {
     // Handle Keyboard Shortcuts
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            const target = e.target;
-            if (
-                e.metaKey ||
-                e.ctrlKey ||
-                e.altKey ||
-                (target instanceof HTMLElement &&
-                    (target.tagName === "INPUT" ||
-                        target.tagName === "TEXTAREA" ||
-                        target.tagName === "SELECT" ||
-                        target.isContentEditable ||
-                        Boolean(target.closest('[contenteditable="true"]'))))
-            ) {
-                return;
-            }
+            if (shouldIgnoreKeyboardShortcut(e)) return;
 
             // QUIZ / MC / GAP / TRUE_FALSE: Next Question or Show Answer
             const itemType = currentItem.type as string;

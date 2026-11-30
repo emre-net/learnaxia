@@ -111,6 +111,7 @@ export function LibraryClient() {
                 <TabsContent value="notes" className="space-y-4">
                     <NotesTab
                         viewMode={viewMode}
+                        searchQuery={searchQuery}
                         dictionary={dictionary}
                     />
                 </TabsContent>
@@ -128,6 +129,7 @@ export function LibraryClient() {
                         solutions={aiSolutions}
                         isLoading={isLoadingSolutions}
                         viewMode={viewMode}
+                        searchQuery={searchQuery}
                         dictionary={dictionary}
                     />
                 </TabsContent>

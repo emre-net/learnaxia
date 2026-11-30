@@ -10,7 +10,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import api from '@/lib/api';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { OfflineStorageService } from '@/services/offline-storage.service';
 import { DrawingCanvas } from '@/components/drawing';
 import {
     DrawingCanvasData,
@@ -19,8 +19,6 @@ import {
     ParsedNoteContent,
 } from '@learnaxia/shared';
 import { useAuth } from '@/context/AuthContext';
-
-const NOTE_CACHE_PREFIX = 'learnaxia_note_';
 
 export default function NoteEditorScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
@@ -42,6 +40,17 @@ export default function NoteEditorScreen() {
     const parsedOriginalRef = useRef<ParsedNoteContent | null>(null);
     const textWasEditedRef = useRef(false);
     const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const noteOwnerIdRef = useRef<string | undefined>(undefined);
+    const isMountedRef = useRef(true);
+    const pendingSaveRef = useRef<{
+        title: string;
+        text: string;
+        drawing: DrawingCanvasData | null;
+        visibility: 'PUBLIC' | 'PRIVATE';
+    } | null>(null);
+    const saveNoteRef = useRef<
+        ((t: string, c: string, d: DrawingCanvasData | null, v: 'PUBLIC' | 'PRIVATE') => Promise<void>) | null
+    >(null);
 
     useEffect(() => {
         const fetchNote = async () => {
@@ -56,7 +65,9 @@ export default function NoteEditorScreen() {
                 setTitle(data.title || '');
                 setVisibility(data.visibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE');
                 const noteOwnerId = data.userId || data.owner?.id;
-                setIsOwner(!user?.id || !noteOwnerId || noteOwnerId === user.id);
+                noteOwnerIdRef.current = noteOwnerId;
+                const canEdit = !user?.id || !noteOwnerId || noteOwnerId === user.id;
+                setIsOwner(canEdit);
 
                 if (typeof data.content === 'string') {
                     const parsed = parseNoteContent(data.content);
@@ -69,12 +80,16 @@ export default function NoteEditorScreen() {
                 }
 
                 setIsOffline(false);
-                await AsyncStorage.setItem(`${NOTE_CACHE_PREFIX}${id}`, JSON.stringify(data));
+                if (canEdit) {
+                    await OfflineStorageService.cacheSingleNote(data);
+                }
             } catch (error) {
                 if (__DEV__) console.warn('[NoteEditor] Offline cache fallback:', error);
-                const cached = await AsyncStorage.getItem(`${NOTE_CACHE_PREFIX}${id}`);
-                if (cached) {
-                    const data = JSON.parse(cached);
+                const data = await OfflineStorageService.getCachedNote(id);
+                if (data) {
+                    const cachedOwnerId = data.userId || data.owner?.id;
+                    noteOwnerIdRef.current = cachedOwnerId;
+                    setIsOwner(!user?.id || !cachedOwnerId || cachedOwnerId === user.id);
                     setTitle(data.title || '');
                     setVisibility(data.visibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE');
                     if (typeof data.content === 'string') {
@@ -104,7 +119,8 @@ export default function NoteEditorScreen() {
             newVisibility: 'PUBLIC' | 'PRIVATE'
         ) => {
             if (!id || !isOwner) return;
-            setIsSaving(true);
+            pendingSaveRef.current = null;
+            if (isMountedRef.current) setIsSaving(true);
 
             const serializedContent = serializeNoteContent({
                 editedText: newText,
@@ -113,6 +129,15 @@ export default function NoteEditorScreen() {
                 drawing: newDrawing,
             });
 
+            const cachedPayload = {
+                id,
+                title: newTitle,
+                content: serializedContent,
+                visibility: newVisibility,
+                updatedAt: new Date().toISOString(),
+                userId: noteOwnerIdRef.current ?? user?.id,
+            };
+
             try {
                 await api.patch(`/mobile/notes/${id}`, {
                     title: newTitle || 'İsimsiz Not',
@@ -120,27 +145,28 @@ export default function NoteEditorScreen() {
                     visibility: newVisibility,
                 });
 
-                await AsyncStorage.setItem(
-                    `${NOTE_CACHE_PREFIX}${id}`,
-                    JSON.stringify({ id, title: newTitle, content: serializedContent, visibility: newVisibility })
-                );
+                await OfflineStorageService.cacheSingleNote(cachedPayload);
 
-                setIsOffline(false);
-                setSavedIndicator('Kaydedildi');
-                setTimeout(() => setSavedIndicator(null), 2000);
+                if (isMountedRef.current) {
+                    setIsOffline(false);
+                    setSavedIndicator('Kaydedildi');
+                    setTimeout(() => {
+                        if (isMountedRef.current) setSavedIndicator(null);
+                    }, 2000);
+                }
             } catch {
-                await AsyncStorage.setItem(
-                    `${NOTE_CACHE_PREFIX}${id}`,
-                    JSON.stringify({ id, title: newTitle, content: serializedContent, visibility: newVisibility })
-                );
-                setIsOffline(true);
-                setSavedIndicator('Cihazda Kaydedildi');
+                await OfflineStorageService.cacheSingleNote(cachedPayload);
+                if (isMountedRef.current) {
+                    setIsOffline(true);
+                    setSavedIndicator('Cihazda Kaydedildi');
+                }
             } finally {
-                setIsSaving(false);
+                if (isMountedRef.current) setIsSaving(false);
             }
         },
-        [id, isOwner]
+        [id, isOwner, user?.id]
     );
+    saveNoteRef.current = saveNote;
 
     const scheduleSave = useCallback(
         (
@@ -151,6 +177,12 @@ export default function NoteEditorScreen() {
         ) => {
             if (!isOwner) return;
             if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+            pendingSaveRef.current = {
+                title: newTitle,
+                text: newText,
+                drawing: newDrawing,
+                visibility: newVisibility,
+            };
             setSavedIndicator('Yazılıyor...');
             saveTimeoutRef.current = setTimeout(() => {
                 saveNote(newTitle, newText, newDrawing, newVisibility);
@@ -160,8 +192,15 @@ export default function NoteEditorScreen() {
     );
 
     useEffect(() => {
+        isMountedRef.current = true;
         return () => {
+            isMountedRef.current = false;
             if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+            if (pendingSaveRef.current && saveNoteRef.current) {
+                const pending = pendingSaveRef.current;
+                pendingSaveRef.current = null;
+                saveNoteRef.current(pending.title, pending.text, pending.drawing, pending.visibility);
+            }
         };
     }, []);
 
@@ -205,7 +244,9 @@ export default function NoteEditorScreen() {
                     onPress: async () => {
                         try {
                             await api.delete(`/mobile/notes/${id}`);
-                            await AsyncStorage.removeItem(`${NOTE_CACHE_PREFIX}${id}`);
+                            pendingSaveRef.current = null;
+                            if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+                            await OfflineStorageService.removeCachedNote(id);
                             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                             router.back();
                         } catch {

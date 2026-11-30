@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Alert, ScrollView, StatusBar, StyleSheet } from 'react-native';
 import { BrandLoader } from '@/components/ui/brand-loader';
 import { useAuth } from '../context/AuthContext';
@@ -22,6 +22,20 @@ export default function LoginScreen() {
     const [focusedInput, setFocusedInput] = useState<string | null>(null);
     const { login, register, loginWithTokens } = useAuth();
     const { language: currentLang } = useLanguage();
+    const googleInFlightRef = useRef(false);
+    const tokenInFlightRef = useRef<string | null>(null);
+
+    const completeTokenLogin = React.useCallback(async (accessToken: string, refreshToken?: string) => {
+        if (tokenInFlightRef.current === accessToken) return;
+        tokenInFlightRef.current = accessToken;
+        try {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            await loginWithTokens(accessToken, refreshToken);
+        } catch (err) {
+            tokenInFlightRef.current = null;
+            throw err;
+        }
+    }, [loginWithTokens]);
 
     useEffect(() => {
         const handleDeepLink = async (url: string) => {
@@ -37,8 +51,11 @@ export default function LoginScreen() {
                 }
 
                 if (accessToken) {
-                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                    await loginWithTokens(accessToken, refreshToken);
+                    try {
+                        await completeTokenLogin(accessToken, refreshToken);
+                    } catch (err) {
+                        Alert.alert(t('auth.errorTitle', currentLang), extractApiErrorMessage(err, 'Google ile giriş sırasında bir hata oluştu.'));
+                    }
                 }
             }
         };
@@ -52,9 +69,11 @@ export default function LoginScreen() {
         });
 
         return () => subscription.remove();
-    }, [loginWithTokens, currentLang]);
+    }, [completeTokenLogin, currentLang]);
 
     const handleGoogleLogin = async () => {
+        if (loading || googleLoading || googleInFlightRef.current) return;
+        googleInFlightRef.current = true;
         try {
             setGoogleLoading(true);
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -79,13 +98,13 @@ export default function LoginScreen() {
                 }
 
                 if (accessToken) {
-                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                    await loginWithTokens(accessToken, refreshToken);
+                    await completeTokenLogin(accessToken, refreshToken);
                 }
             }
         } catch (err) {
             Alert.alert(t('auth.errorTitle', currentLang), extractApiErrorMessage(err, 'Google ile giriş sırasında bir hata oluştu.'));
         } finally {
+            googleInFlightRef.current = false;
             setGoogleLoading(false);
         }
     };
@@ -205,7 +224,7 @@ export default function LoginScreen() {
                                             placeholder="emre_dev"
                                             placeholderTextColor="#52525B"
                                             value={handle}
-                                            onChangeText={(text) => setHandle(text.replace(/[^a-zA-Z0-9_]/g, ''))}
+                                            onChangeText={(text) => setHandle(text.replace(/[^a-zA-Z0-9_-]/g, ''))}
                                             editable={!loading}
                                             autoCapitalize="none"
                                             autoCorrect={false}

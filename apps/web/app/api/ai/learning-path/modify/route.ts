@@ -9,9 +9,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 const ModifySyllabusSchema = z.object({
-    topic: z.string(),
-    depth: z.enum(["shallow", "standard", "comprehensive", "deep", "basic"]).default("standard").transform(val => val === "basic" ? "shallow" : val === "deep" ? "comprehensive" : val),
-    instruction: z.string(),
+    topic: z.string().min(2),
+    depth: z
+        .enum(["shallow", "standard", "comprehensive", "deep", "basic"])
+        .default("standard")
+        .transform((val) => (val === "basic" ? "shallow" : val === "comprehensive" ? "deep" : val)),
+    instruction: z.string().min(1),
     syllabus: z.array(z.any()), // The existing syllabus to modify
     language: z.string().default("tr")
 });
@@ -33,8 +36,12 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const body = await req.json();
-        const { topic, depth, instruction, syllabus, language } = ModifySyllabusSchema.parse(body);
+        const body = await req.json().catch(() => null);
+        const parsed = ModifySyllabusSchema.safeParse(body);
+        if (!parsed.success) {
+            return NextResponse.json({ error: "Invalid payload", details: parsed.error.issues }, { status: 400 });
+        }
+        const { topic, depth, instruction, syllabus, language } = parsed.data;
 
         const { result: modifiedSyllabus, wallet } = await withTokenCharge(
             userId,

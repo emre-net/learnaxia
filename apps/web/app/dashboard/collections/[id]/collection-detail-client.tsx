@@ -14,6 +14,7 @@ export function CollectionDetailClient({ collection }: { collection: any }) {
     const router = useRouter();
     const { toast } = useToast();
     const [isSaving, setIsSaving] = useState(false);
+    const [isSaved, setIsSaved] = useState<boolean>(Boolean(collection?.isSaved));
 
     const handleStudyAll = () => {
         if (!collection.modules || collection.modules.length === 0) {
@@ -27,15 +28,29 @@ export function CollectionDetailClient({ collection }: { collection: any }) {
         router.push(`/study/${collection.modules[0].id}`);
     };
 
-    const handleSave = async () => {
+    const handleToggleSave = async () => {
+        if (isSaving) return;
         setIsSaving(true);
         try {
-            const res = await fetch(`/api/collections/${collection.id}/save`, { method: 'POST' });
-            if (res.ok) {
-                toast({ title: "Başarılı", description: "Koleksiyon kitaplığına kaydedildi." });
+            const method = isSaved ? 'DELETE' : 'POST';
+            const res = await fetch(`/api/collections/${collection.id}/save`, { method });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.error || "İşlem gerçekleştirilemedi.");
             }
+            const nextSaved = !isSaved;
+            setIsSaved(nextSaved);
+            toast({
+                title: "Başarılı",
+                description: nextSaved ? "Koleksiyon kitaplığına kaydedildi." : "Koleksiyon kitaplığından kaldırıldı."
+            });
+            router.refresh();
         } catch (error) {
-            toast({ title: "Hata", description: "İşlem gerçekleştirilemedi.", variant: "destructive" });
+            toast({
+                title: "Hata",
+                description: error instanceof Error ? error.message : "İşlem gerçekleştirilemedi.",
+                variant: "destructive"
+            });
         } finally {
             setIsSaving(false);
         }
@@ -45,12 +60,12 @@ export function CollectionDetailClient({ collection }: { collection: any }) {
         <div className="space-y-8 pb-10">
             {/* Header / Breadcrumb */}
             <div className="flex flex-col gap-4">
-                <Link href="/dashboard/discover" className="flex items-center text-sm text-muted-foreground hover:text-primary w-fit transition-colors">
+                <Link href="/dashboard/discover" className="flex items-center text-sm text-zinc-400 hover:text-sky-400 w-fit transition-colors">
                     <ChevronLeft className="mr-1 h-4 w-4" />
                     Keşfet'e Geri Dön
                 </Link>
 
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 bg-card border rounded-2xl p-6 md:p-8 shadow-sm">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 bg-[#121215] border border-white/[0.08] rounded-2xl p-6 md:p-8 text-[#f4f4f5]">
                     <div className="space-y-4 flex-1">
                         <div className="flex items-center gap-2">
                             <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
@@ -81,10 +96,18 @@ export function CollectionDetailClient({ collection }: { collection: any }) {
                     </div>
 
                     <div className="flex flex-wrap gap-3 shrink-0">
-                        <Button variant="outline" size="lg" className="h-12 px-6 rounded-xl transition-all hover:shadow-md" onClick={handleSave} disabled={isSaving}>
-                            <Bookmark className="mr-2 h-5 w-5" />
-                            Kitaplığa Kaydet
-                        </Button>
+                        {!collection.isOwner && (
+                            <Button
+                                variant={isSaved ? "secondary" : "outline"}
+                                size="lg"
+                                className="h-12 px-6 rounded-xl border-white/[0.1] bg-[#18181b] text-[#f4f4f5] hover:bg-zinc-800 transition-all"
+                                onClick={handleToggleSave}
+                                disabled={isSaving}
+                            >
+                                <Bookmark className={`mr-2 h-5 w-5 ${isSaved ? "fill-sky-400 text-sky-400" : ""}`} />
+                                {isSaved ? "Kitaplıkta Kayıtlı" : "Kitaplığa Kaydet"}
+                            </Button>
+                        )}
                         <Button 
                             size="lg" 
                             className="h-12 px-8 rounded-xl shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all font-bold"

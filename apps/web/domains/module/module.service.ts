@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { createHash } from 'crypto';
 import { ForkService } from "./fork.service";
 import { LibraryService } from "./library.service";
+import { assertPublicCategoryValid } from "@/lib/validation/visibility";
 
 /**
  * Computes a deterministic content hash for an item.
@@ -121,12 +122,21 @@ export class ModuleService {
             }
         });
 
-        if (!dbModule) throw new Error("Module not found");
+        if (!dbModule || (dbModule.status === 'ARCHIVED' && dbModule.ownerId !== userId)) {
+            throw new Error("Module not found");
+        }
 
         const isInLibrary = dbModule._count.userLibrary > 0;
         const visibility = (dbModule as any).visibility;
 
-        if (visibility === 'PUBLIC' || dbModule.ownerId === userId || isInLibrary) {
+        if (visibility === 'PUBLIC' || dbModule.ownerId === userId) {
+            return { ...dbModule, isInLibrary };
+        }
+
+        const contentAccess = await prisma.userContentAccess.findUnique({
+            where: { userId_resourceId: { userId, resourceId: moduleId } }
+        });
+        if (contentAccess) {
             return { ...dbModule, isInLibrary };
         }
 
@@ -145,23 +155,49 @@ export class ModuleService {
             throw new Error("Unauthorized Update Access");
         }
 
-        await prisma.module.update({
-            where: { id: moduleId },
-            data: {
-                title: dto.title,
-                description: dto.description,
-                type: dto.type,
-                isForkable: dto.isForkable,
-                visibility: (dto as any).visibility as any,
-                status: dto.status,
-                category: dto.category,
-                subCategory: dto.subCategory,
+        return await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+            const existingModule = await tx.module.findUnique({
+                where: { id: moduleId },
+                select: {
+                    id: true,
+                    type: true,
+                    status: true,
+                    visibility: true,
+                    category: true,
+                    subCategory: true,
+                    _count: { select: { items: true } }
+                }
+            });
+            if (!existingModule || existingModule.status === 'ARCHIVED') {
+                throw new Error("Module not found");
             }
-        });
 
-        if (dto.items) {
-            const items = dto.items;
-            await prisma.$transaction(async (tx: any) => {
+            const resolvedVisibility = (dto as any).visibility ?? existingModule.visibility;
+            const resolvedCategory = dto.category !== undefined ? dto.category : existingModule.category;
+            const resolvedSubCategory = dto.subCategory !== undefined ? dto.subCategory : existingModule.subCategory;
+            assertPublicCategoryValid(resolvedVisibility, resolvedCategory, resolvedSubCategory);
+
+            const resolvedType = dto.type ?? existingModule.type;
+            if (dto.type && dto.type !== existingModule.type && !dto.items && existingModule._count.items > 0) {
+                throw new Error("BadRequest: Cannot change module type without replacing items");
+            }
+
+            await tx.module.update({
+                where: { id: moduleId },
+                data: {
+                    title: dto.title,
+                    description: dto.description,
+                    type: resolvedType,
+                    isForkable: dto.isForkable,
+                    visibility: (dto as any).visibility as any,
+                    status: dto.status,
+                    category: dto.category,
+                    subCategory: dto.subCategory,
+                }
+            });
+
+            if (dto.items) {
+                const items = dto.items;
                 const existingItems = await tx.item.findMany({
                     where: { moduleId },
                     select: { id: true }
@@ -184,7 +220,7 @@ export class ModuleService {
                                 content: actualContent as Prisma.InputJsonValue,
                                 contentHash: computeContentHash(actualContent),
                                 order: item.order,
-                                type: dto.type || 'FLASHCARD'
+                                type: resolvedType
                             }
                         });
                     }
@@ -192,24 +228,24 @@ export class ModuleService {
 
                 if (itemsToCreate.length > 0) {
                     await tx.item.createMany({
-                        data: itemsToCreate.map((item: any) => {
+                        data: itemsToCreate.map((item: any, index: number) => {
                             const actualContent = item.content !== undefined ? item.content : item;
                             return {
                                 moduleId: moduleId,
-                                type: dto.type || 'FLASHCARD',
+                                type: resolvedType,
                                 content: actualContent as Prisma.InputJsonValue,
                                 contentHash: computeContentHash(actualContent),
-                                order: item.order
+                                order: item.order !== undefined ? item.order : index
                             };
                         })
                     });
                 }
-            });
-        }
+            }
 
-        return await prisma.module.findUnique({
-            where: { id: moduleId },
-            include: { items: { orderBy: { order: 'asc' } } }
+            return await tx.module.findUnique({
+                where: { id: moduleId },
+                include: { items: { orderBy: { order: 'asc' } } }
+            });
         });
     }
 
@@ -289,11 +325,16 @@ export class ModuleService {
             where: { userId_resourceId: { userId, resourceId: moduleId } }
         });
 
+        const actualContent = itemData.content !== undefined ? itemData.content : itemData;
+
         if (!access || access.accessLevel !== 'OWNER') {
             const dbModule = await prisma.module.findUnique({ where: { id: moduleId } });
-            if (!dbModule || !dbModule.isForkable) throw new Error("Unauthorized or not forkable");
+            if (!dbModule || dbModule.status === 'ARCHIVED') throw new Error("Module not found");
+            if ((dbModule as any).visibility !== 'PUBLIC' || !dbModule.isForkable) {
+                throw new Error("Unauthorized or not forkable");
+            }
 
-            const newHash = computeContentHash(itemData.content !== undefined ? itemData.content : itemData);
+            const newHash = computeContentHash(actualContent);
 
             if (originalItem.contentHash === newHash) return originalItem;
 
@@ -301,7 +342,6 @@ export class ModuleService {
             return { ...result.item, _meta: { forkedModuleId: result.module.id } };
         }
 
-        const actualContent = itemData.content !== undefined ? itemData.content : itemData;
         return await prisma.item.update({
             where: { id: originalItem.id },
             data: {
@@ -326,7 +366,10 @@ export class ModuleService {
 
         if (!access || access.accessLevel !== 'OWNER') {
             const dbModule = await prisma.module.findUnique({ where: { id: moduleId } });
-            if (!dbModule || !dbModule.isForkable) throw new Error("Unauthorized or not forkable");
+            if (!dbModule || dbModule.status === 'ARCHIVED') throw new Error("Module not found");
+            if ((dbModule as any).visibility !== 'PUBLIC' || !dbModule.isForkable) {
+                throw new Error("Unauthorized or not forkable");
+            }
 
             const newModule = await ForkService.fork(userId, moduleId);
             const newItem = await prisma.item.findFirst({

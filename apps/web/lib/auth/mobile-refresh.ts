@@ -70,7 +70,7 @@ export class MobileRefreshService {
         // REVOKE ALL TOKENS for this user to mitigate compromise
         await prisma.mobileRefreshToken.updateMany({
             where: { userId: storedToken.userId, revokedAt: null },
-            data: { revokedAt: new Date(), replacedByTokenId: 'COMPROMISED' }
+            data: { revokedAt: new Date() }
         });
         
         return null; // Force user to re-login everywhere
@@ -87,7 +87,7 @@ export class MobileRefreshService {
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + this.TOKEN_EXPIRY_DAYS);
 
-    // 2. Perform rotation in a transaction to ensure atomicity
+    // 2. Perform rotation atomically in a transaction to ensure reuse detection under concurrency
     const newToken = await prisma.$transaction(async (tx) => {
         // Create new token
         const created = await tx.mobileRefreshToken.create({
@@ -98,17 +98,31 @@ export class MobileRefreshService {
             }
         });
 
-        // Revoke old token and link it to the new one
-        await tx.mobileRefreshToken.update({
-            where: { id: storedToken.id },
+        // Claim and revoke old token only if still unrevoked
+        const claimed = await tx.mobileRefreshToken.updateMany({
+            where: { id: storedToken.id, revokedAt: null },
             data: { 
                 revokedAt: new Date(), 
                 replacedByTokenId: created.id 
             }
         });
 
+        if (claimed.count === 0) {
+            console.warn(`[SECURITY ALERT] Concurrent refresh token reuse detected for userId: ${storedToken.userId}. Revoking all tokens.`);
+            await tx.mobileRefreshToken.delete({ where: { id: created.id } });
+            await tx.mobileRefreshToken.updateMany({
+                where: { userId: storedToken.userId, revokedAt: null },
+                data: { revokedAt: new Date() }
+            });
+            return null;
+        }
+
         return created;
     });
+
+    if (!newToken) {
+        return null;
+    }
 
     return { 
         refreshToken: newRawToken 

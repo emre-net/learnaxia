@@ -62,15 +62,12 @@ export function NoteEditor({ moduleId, itemId, existingNote, readOnly = false, o
                 } else {
                     const created: any = await new Promise((resolve, reject) => {
                         createNote(
-                            { moduleId, itemId, title: currentTitle, content: currentContent },
+                            { moduleId, itemId, title: currentTitle, content: currentContent, visibility: currentVis },
                             { onSuccess: (data) => resolve(data), onError: reject }
                         );
                     });
                     if (created?.id) {
                         setNoteId(created.id);
-                        if (currentVis === "PUBLIC") {
-                            updateNote({ id: created.id, visibility: "PUBLIC" });
-                        }
                         lastSavedRef.current = fingerprint;
                         onSaved?.();
                     }

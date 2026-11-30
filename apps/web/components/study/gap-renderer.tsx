@@ -2,80 +2,61 @@
 
 import { useTranslation } from "@/lib/i18n/i18n";
 import { useStudyStore } from "@/stores/study-store";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { CheckCircle2, XCircle } from "lucide-react";
-import { useRef } from "react";
-import ReactMarkdown from "react-markdown";
+import Image from "next/image";
 import { playStudySound } from "@/lib/audio";
+import { parseGapSegments, evaluateGapAnswers } from "@learnaxia/shared";
+import { RichMathText } from "@/components/shared/rich-math-text";
 
 export function GapRenderer({ item }: { item: any }) {
     const { setFeedback, feedback, setCorrectCount, correctCount, setWrongCount, wrongCount } = useStudyStore();
     const { t } = useTranslation();
 
     const [userAnswers, setUserAnswers] = useState<string[]>([]);
+    const actualContent = item?.content?.content || item?.content || {};
+    const imageUrl = actualContent.image || actualContent.imageUrl || "";
 
-    const { parts, gapIndices } = useMemo(() => {
-        const textToSplit = item.content?.text || item.content?.question || "";
-        const splitText = textToSplit.split(/(\{\{.*?\}\})/g);
-        const indices = splitText
-            .map((part: string, index: number) => part.startsWith('{{') && part.endsWith('}}') ? index : -1)
-            .filter((index: number) => index !== -1);
-        return { parts: splitText, gapIndices: indices };
-    }, [item.content?.text, item.content?.question]);
+    const rawText = String(actualContent.text || actualContent.question || "");
+    const explicitAnswers = useMemo<string[] | undefined>(() => {
+        if (Array.isArray(actualContent.answers) && actualContent.answers.length > 0) {
+            return actualContent.answers.map((a: unknown) => String(a ?? ""));
+        }
+        if (actualContent.answer) return [String(actualContent.answer)];
+        if (actualContent.gap) return [String(actualContent.gap)];
+        return undefined;
+    }, [actualContent]);
+
+    const { segments, answers: correctAnswersList } = useMemo(
+        () => parseGapSegments(rawText, explicitAnswers),
+        [rawText, explicitAnswers]
+    );
+
+    const gapCount = useMemo(
+        () => segments.filter((seg) => seg.type === "gap").length,
+        [segments]
+    );
 
     // Initialize state when item changes
     useEffect(() => {
-        setUserAnswers(new Array(gapIndices.length).fill(""));
-    }, [item.id, gapIndices.length]);
+        setUserAnswers(new Array(gapCount).fill(""));
+    }, [item.id, gapCount]);
 
-    const correctAnswersList: string[] = useMemo(() => {
-        if (Array.isArray(item.content?.answers) && item.content.answers.length > 0) {
-            return item.content.answers;
-        }
-        const textToSearch = item.content?.text || item.content?.question || "";
-        const matches = textToSearch.match(/\{\{(.*?)\}\}/g);
-        if (matches && matches.length > 0) {
-            return matches.map((m: string) => m.slice(2, -2).trim());
-        }
-        if (item.content?.answer) {
-            return [String(item.content.answer)];
-        }
-        if (item.content?.gap) {
-            return [String(item.content.gap)];
-        }
-        return [];
-    }, [item.content]);
-
-    const normalize = (s: string) => {
-        return s
-            .toLocaleLowerCase('tr')
-            .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g, "")
-            .replace(/\s{2,}/g, " ")
-            .trim();
-    };
+    const evaluation = useMemo(
+        () => evaluateGapAnswers(userAnswers, correctAnswersList, "tr"),
+        [userAnswers, correctAnswersList]
+    );
 
     const checkAnswer = () => {
-        // Approval Item 5: Allow checking even if some gaps are empty. 
-        // We only return if ALL gaps are empty to prevent accidental clicks, 
-        // but user specifically asked to check even if "one box is empty".
-        if (userAnswers.every(a => !a.trim())) return;
+        if (userAnswers.every((a) => !a.trim())) return;
 
-        const correctAnswers = correctAnswersList.map(normalize);
-
-        const results = userAnswers.map((ans, idx) => {
-            const input = normalize(ans);
-            const target = correctAnswers[idx]; // Assumes answers array matches gap order
-            return input === target;
-        });
-
-        const allCorrect = results.every((r: boolean) => r);
-
-        setFeedback(allCorrect ? 'CORRECT' : 'WRONG');
-        playStudySound(allCorrect ? 'SUCCESS' : 'FAILURE');
+        const { allCorrect } = evaluateGapAnswers(userAnswers, correctAnswersList, "tr");
+        setFeedback(allCorrect ? "CORRECT" : "WRONG");
+        playStudySound(allCorrect ? "SUCCESS" : "FAILURE");
 
         if (allCorrect) setCorrectCount(correctCount + 1);
         else setWrongCount(wrongCount + 1);
@@ -88,41 +69,36 @@ export function GapRenderer({ item }: { item: any }) {
         setUserAnswers(newAnswers);
     };
 
-    // Helper to determine gap index (0st gap, 1st gap...) from part index
-    const getGapIndex = (partIndex: number) => {
-        return gapIndices.indexOf(partIndex);
-    };
-
     const inputRefs = useRef<HTMLInputElement[]>([]);
 
     return (
-        <div className="w-full max-w-3xl flex flex-col gap-8">
-            <Card className="p-8 text-center border-2 shadow-sm min-h-[300px] flex flex-col items-center justify-center gap-8">
-                <div className="text-2xl font-semibold leading-loose max-w-full">
-                    {parts.map((part: string, i: number) => {
-                        const isGap = part.startsWith('{{') && part.endsWith('}}');
+        <div className="w-full max-w-3xl flex flex-col gap-6">
+            <Card className="p-6 sm:p-8 text-center bg-[#121215] border border-white/[0.06] rounded-2xl shadow-none min-h-[260px] flex flex-col items-center justify-center gap-6">
+                {imageUrl && (imageUrl.startsWith("data:") || imageUrl.startsWith("http")) && (
+                    <div className="relative h-52 w-full overflow-hidden rounded-xl bg-[#18181b] border border-white/[0.06]">
+                        <Image unoptimized fill src={imageUrl} alt="Soru görseli" className="object-contain" />
+                    </div>
+                )}
 
-                        if (isGap) {
-                            const gapIndex = getGapIndex(i);
+                <div className="text-xl sm:text-2xl font-semibold leading-loose max-w-full text-[#f4f4f5]">
+                    {segments.map((seg, i) => {
+                        if (seg.type === "gap") {
+                            const gapIndex = seg.gapIndex ?? 0;
                             const answer = userAnswers[gapIndex] || "";
 
-                            // Determine style based on feedback
-                            let borderColor = "border-input";
-                            let bgColor = "bg-background";
-                            let textColor = "text-foreground";
+                            let borderColor = "border-white/[0.12]";
+                            let bgColor = "bg-[#18181b]";
+                            let textColor = "text-[#f4f4f5]";
 
                             if (feedback) {
-                                const normalizedInput = normalize(answer);
-                                const normalizedTarget = normalize(correctAnswersList[gapIndex] || "");
-                                const isCorrect = normalizedInput === normalizedTarget && normalizedTarget.length > 0;
-
+                                const isCorrect = evaluation.perGap[gapIndex] ?? false;
                                 borderColor = isCorrect ? "border-emerald-500/70" : "border-rose-500/70";
                                 bgColor = isCorrect ? "bg-emerald-500/15" : "bg-rose-500/15";
                                 textColor = isCorrect ? "text-emerald-300" : "text-rose-300";
                             }
 
                             return (
-                                <span key={i} className="inline-block mx-1 align-middle">
+                                <span key={i} className="inline-block mx-1.5 align-middle">
                                     <Input
                                         ref={(el) => {
                                             if (el) inputRefs.current[gapIndex] = el;
@@ -130,19 +106,20 @@ export function GapRenderer({ item }: { item: any }) {
                                         value={answer}
                                         onChange={(e) => handleInputChange(gapIndex, e.target.value)}
                                         className={cn(
-                                            "w-32 h-10 text-center font-medium transition-all inline-flex",
-                                            borderColor, bgColor, textColor,
-                                            !feedback && "focus:ring-2 focus:ring-primary focus:border-primary"
+                                            "w-32 h-10 text-center font-medium transition-all inline-flex rounded-xl",
+                                            borderColor,
+                                            bgColor,
+                                            textColor,
+                                            !feedback && "focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
                                         )}
                                         disabled={!!feedback}
                                         placeholder="?"
                                         onKeyDown={(e) => {
-                                            if (e.key === 'Enter') {
-                                                // If it's the last input, check answer
-                                                if (gapIndex === gapIndices.length - 1) {
+                                            if (e.key === "Enter") {
+                                                e.preventDefault();
+                                                if (gapIndex === gapCount - 1) {
                                                     checkAnswer();
                                                 } else {
-                                                    // Focus next gap
                                                     inputRefs.current[gapIndex + 1]?.focus();
                                                 }
                                             }
@@ -153,9 +130,9 @@ export function GapRenderer({ item }: { item: any }) {
                         }
 
                         return (
-                            <div key={i} className="inline prose dark:prose-invert prose-sm">
-                                <ReactMarkdown>{part}</ReactMarkdown>
-                            </div>
+                            <span key={i} className="inline">
+                                <RichMathText text={seg.content} compact />
+                            </span>
                         );
                     })}
                 </div>

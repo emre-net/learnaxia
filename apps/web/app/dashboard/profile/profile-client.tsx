@@ -97,7 +97,8 @@ export function ProfileClient() {
             const res = await fetch("/api/modules?role=created");
             if (!res.ok) return [];
             const data = await res.json();
-            return Array.isArray(data) ? data : (data?.items || []);
+            const list = Array.isArray(data) ? data : (data?.items || []);
+            return list.map((entry: any) => entry?.module || entry).filter((m: any) => m && m.id);
         },
     });
 
@@ -107,7 +108,8 @@ export function ProfileClient() {
             const res = await fetch("/api/collections?role=created");
             if (!res.ok) return [];
             const data = await res.json();
-            return Array.isArray(data) ? data : (data?.items || []);
+            const list = Array.isArray(data) ? data : (data?.items || []);
+            return list.map((entry: any) => entry?.collection || entry).filter((c: any) => c && c.id);
         },
     });
 

@@ -32,6 +32,19 @@ export function resolveRewardedAdUnitId(ads: GoogleAdsModule): string {
 }
 
 export class RewardedAdService {
+    private static initPromise: Promise<void> | null = null;
+
+    static async ensureInitialized(ads: GoogleAdsModule): Promise<void> {
+        if (!this.initPromise) {
+            const mobileAdsFactory = (ads as { default?: () => { initialize: () => Promise<unknown> } }).default;
+            this.initPromise =
+                typeof mobileAdsFactory === 'function'
+                    ? Promise.resolve(mobileAdsFactory().initialize()).then(() => undefined)
+                    : Promise.resolve();
+        }
+        return this.initPromise;
+    }
+
     static isNativeAvailable(): boolean {
         const ads = getGoogleAdsModule();
         return Boolean(ads?.RewardedAd && ads?.RewardedAdEventType);
@@ -47,6 +60,7 @@ export class RewardedAdService {
             };
         }
 
+        await this.ensureInitialized(ads).catch(() => {});
         const unitId = resolveRewardedAdUnitId(ads);
 
         return new Promise<RewardedAdResult>((resolve) => {
@@ -84,6 +98,7 @@ export class RewardedAdService {
 
                 unsubscribers.push(
                     rewarded.addAdEventListener(ads.RewardedAdEventType.LOADED, () => {
+                        clearTimeout(timer);
                         rewarded.show().catch((err: unknown) => {
                             finish({
                                 earned: false,

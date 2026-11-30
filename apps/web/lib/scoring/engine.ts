@@ -8,6 +8,7 @@
  */
 
 import prisma from "@/lib/prisma";
+import { mergeUserSettings } from "@/lib/user-settings";
 import { collectSignals, SignalResult, periodStart } from "./signals";
 import { getTierForScore } from "./tiers";
 import { computeEarnedBadges, BadgeKey } from "./badges";
@@ -73,7 +74,7 @@ export interface MomentumResult {
 
 async function getContentSaves(userId: string): Promise<number> {
     const modules = await prisma.module.findMany({
-        where: { ownerId: userId, visibility: 'PUBLIC', archivedAt: null },
+        where: { ownerId: userId, visibility: 'PUBLIC', status: { not: 'ARCHIVED' }, archivedAt: null },
         select: { id: true },
     });
     if (modules.length === 0) return 0;
@@ -253,25 +254,14 @@ export async function saveAndRecalculate(
     const cumulativeScore = allTimeScore._sum.finalScore ?? 0;
     const allTimeTier = getTierForScore(cumulativeScore).key;
 
-    // User modelinde tüm zamanlar tier'ı ve rozetleri saklamak için settings alanını merge et
-    const currentUser = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { settings: true },
-    });
-    const existingSettings = (currentUser?.settings as Record<string, unknown>) ?? {};
-
-    await prisma.user.update({
-        where: { id: userId },
-        data: {
-            settings: {
-                ...existingSettings,
-                allTimeMomentum: cumulativeScore,
-                allTimeTier,
-                earnedBadges: result.earnedBadges,
-                lastScoreCalculatedAt: new Date().toISOString(),
-            },
-        },
-    });
+    // User modelinde tüm zamanlar tier'ı ve rozetleri atomik FOR UPDATE ile merge et
+    await mergeUserSettings(userId, (existingSettings) => ({
+        ...existingSettings,
+        allTimeMomentum: cumulativeScore,
+        allTimeTier,
+        earnedBadges: result.earnedBadges,
+        lastScoreCalculatedAt: new Date().toISOString(),
+    }));
 
     return result;
 }

@@ -224,7 +224,7 @@ export function ModuleDetailClient({ moduleId }: { moduleId: string }) {
                             </Button>
                         )}
 
-                        {(isOwner || module.isForkable) && (
+                        {isOwner && (
                             <Button variant="outline" onClick={() => {
                                 setEditingItem(null);
                                 setIsSheetOpen(true);
@@ -263,7 +263,7 @@ export function ModuleDetailClient({ moduleId }: { moduleId: string }) {
                         </div>
                         <h3 className="text-xl font-bold text-zinc-800 dark:text-zinc-100 mb-2">Bu modül henüz boş</h3>
                         <p className="text-zinc-500 max-w-xs mb-8">Öğrenmeye başlamak için ilk öğenizi ekleyerek içeriği oluşturun.</p>
-                        {(isOwner || module.isForkable) && (
+                        {isOwner && (
                             <Button onClick={() => {
                                 setEditingItem(null);
                                 setIsSheetOpen(true);
@@ -299,10 +299,13 @@ export function ModuleDetailClient({ moduleId }: { moduleId: string }) {
                                     </div>
                                 </div>
                                 <div className="flex-1 min-w-0 w-full py-1 space-y-2">
-                                    {item.content?.image && (item.content.image.startsWith("http") || item.content.image.startsWith("data:image/")) && (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img src={item.content.image} alt="Kart görseli" className="max-h-36 rounded-xl border border-zinc-800 object-contain" />
-                                    )}
+                                    {(() => {
+                                        const thumb = item.content?.image || item.content?.imageUrl;
+                                        return thumb && (thumb.startsWith("http") || thumb.startsWith("data:image/")) ? (
+                                            // eslint-disable-next-line @next/next/no-img-element
+                                            <img src={thumb} alt="Kart görseli" className="max-h-36 rounded-xl border border-zinc-800 object-contain" />
+                                        ) : null;
+                                    })()}
                                     <h4 className="font-bold text-lg sm:text-xl text-zinc-900 dark:text-zinc-100 leading-snug break-words">
                                         {item.content?.question || item.content?.front || item.content?.statement || item.content?.text || "Başlıksız Öğe"}
                                     </h4>

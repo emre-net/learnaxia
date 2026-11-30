@@ -7,19 +7,19 @@ import { NextResponse } from "next/server";
 
 type Period = 'weekly' | 'monthly' | '3month' | 'alltime';
 
-function getPeriodFilter(period: Period): { gte: Date } | undefined {
+function getWeekStartUtc(now: Date = new Date()): Date {
+    const day = now.getUTCDay();
+    const diff = day === 0 ? 6 : day - 1;
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - diff));
+}
+
+function getPeriodFilter(period: Exclude<Period, 'weekly'>): { gte: Date } | undefined {
     const now = new Date();
     switch (period) {
-        case 'weekly':
-            // Bu haftanın Pazartesi'si
-            const day = now.getUTCDay();
-            const diff = (day === 0 ? 6 : day - 1);
-            const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - diff));
-            return { gte: monday };
         case 'monthly':
-            return { gte: periodStart() };
+            return { gte: periodStart(now) };
         case '3month':
-            return { gte: new Date(Date.now() - 90 * 86_400_000) };
+            return { gte: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 2, 1)) };
         case 'alltime':
         default:
             return undefined;
@@ -34,19 +34,14 @@ function getPeriodFilter(period: Period): { gte: Date } | undefined {
 export async function GET(req: Request) {
     try {
         let currentUserId: string | undefined;
-        let currentUserName: string | null = null;
-        let currentUserImage: string | null = null;
 
         const mobileUser = await getMobileUser(req);
         if (mobileUser?.id) {
             currentUserId = mobileUser.id;
-            currentUserName = mobileUser.name ?? null;
         } else {
             const session = await auth();
             if (session?.user?.id) {
                 currentUserId = session.user.id;
-                currentUserName = session.user.name ?? null;
-                currentUserImage = session.user.image ?? null;
             }
         }
 
@@ -55,29 +50,62 @@ export async function GET(req: Request) {
         }
 
         const { searchParams } = new URL(req.url);
-        const period = (searchParams.get('period') ?? 'monthly') as Period;
+        const rawPeriod = searchParams.get('period') ?? 'monthly';
+        const period: Period =
+            rawPeriod === 'weekly' || rawPeriod === 'monthly' || rawPeriod === '3month' || rawPeriod === 'alltime'
+                ? rawPeriod
+                : 'monthly';
         const tierFilter = searchParams.get('tier') ?? 'all';
         const rawLimit = Number.parseInt(searchParams.get('limit') ?? '50', 10);
         const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(100, rawLimit)) : 50;
 
-        const periodFilter = getPeriodFilter(period);
+        let rankedScores: { userId: string; momentum: number }[] = [];
 
-        // Kullanıcı bazında dönem skorlarını topla
-        const scores = await prisma.userScore.groupBy({
-            by: ['userId'],
-            where: {
-                ...(periodFilter ? { period: periodFilter } : {}),
-                ...(tierFilter !== 'all' ? { tier: tierFilter } : {}),
-            },
-            _sum: { finalScore: true },
-            orderBy: { _sum: { finalScore: 'desc' } },
-            take: limit + 1, // +1: kullanıcı ilk 50'de değilse bile sırasını bul
-        });
+        if (period === 'weekly') {
+            const weekStart = getWeekStartUtc();
+            const weeklyLogs = await prisma.studySessionLog.groupBy({
+                by: ['userId'],
+                where: { startedAt: { gte: weekStart } },
+                _sum: { durationSec: true, cardsAttempted: true, cardsCorrect: true },
+            });
 
-        // Kullanıcı bilgilerini çek (sadece public profiller)
-        const userIds = scores.map(s => s.userId);
+            rankedScores = weeklyLogs
+                .map((log) => {
+                    const durationSec = log._sum.durationSec ?? 0;
+                    const attempted = log._sum.cardsAttempted ?? 0;
+                    const correct = log._sum.cardsCorrect ?? 0;
+                    const accuracy = attempted > 0 ? correct / attempted : 0;
+                    const base = (durationSec / 60) * 0.8 + attempted * 0.5;
+                    const multiplier = Math.min(1.25, Math.pow(Math.max(0.01, accuracy), 1.3));
+                    const momentum = Math.round(base * multiplier);
+                    return { userId: log.userId, momentum };
+                })
+                .filter((row) => row.momentum > 0 && (tierFilter === 'all' || getTierForScore(row.momentum).key === tierFilter))
+                .sort((a, b) => b.momentum - a.momentum);
+        } else {
+            const periodFilter = getPeriodFilter(period);
+            const scores = await prisma.userScore.groupBy({
+                by: ['userId'],
+                where: {
+                    ...(periodFilter ? { period: periodFilter } : {}),
+                    finalScore: { gt: 0 },
+                },
+                _sum: { finalScore: true },
+                orderBy: { _sum: { finalScore: 'desc' } },
+            });
+
+            rankedScores = scores
+                .map((s) => ({ userId: s.userId, momentum: Math.round(s._sum.finalScore ?? 0) }))
+                .filter((row) => row.momentum > 0 && (tierFilter === 'all' || getTierForScore(row.momentum).key === tierFilter))
+                .sort((a, b) => b.momentum - a.momentum);
+        }
+
+        const topSlice = rankedScores.slice(0, limit);
+        const sliceUserIds = topSlice.map((s) => s.userId);
+        const fetchUserIds = Array.from(new Set([...sliceUserIds, currentUserId]));
+
         const users = await prisma.user.findMany({
-            where: { id: { in: userIds } },
+            where: { id: { in: fetchUserIds }, deletedAt: null, status: 'ACTIVE' },
             select: {
                 id: true,
                 name: true,
@@ -89,29 +117,22 @@ export async function GET(req: Request) {
 
         const userMap = new Map(users.map(u => [u.id, u]));
 
-        // Sıralama oluştur
-        let rank = 0;
-        const entries = scores
-            .slice(0, limit)
-            .map(s => {
-                rank++;
+        const entries = topSlice
+            .map((s, idx) => {
                 const user = userMap.get(s.userId);
                 if (!user) return null;
 
                 const settings = (user.settings as any) ?? {};
-                // Kullanıcı gizlilik modundaysa sadece puan + tier göster
                 const isPrivate = settings.profilePrivate === true;
-
-                const finalScore = Math.round(s._sum.finalScore ?? 0);
-                const tier = getTierForScore(finalScore);
+                const tier = getTierForScore(s.momentum);
 
                 return {
-                    rank,
+                    rank: idx + 1,
                     userId: user.id,
                     name: isPrivate ? null : (user.name ?? 'Kullanıcı'),
                     handle: isPrivate ? null : user.handle,
                     image: isPrivate ? null : user.image,
-                    momentum: finalScore,
+                    momentum: s.momentum,
                     tier: {
                         key: tier.key,
                         label: tier.label,
@@ -123,32 +144,21 @@ export async function GET(req: Request) {
             })
             .filter(Boolean);
 
-        // Mevcut kullanıcının kendi sıralaması (ilk 50'de yoksa)
+        // Mevcut kullanıcının kendi sıralaması (ilk N'de yoksa)
         const myRankInList = entries.findIndex(e => e?.userId === currentUserId);
         let myEntry = null;
         if (myRankInList === -1) {
-            // Kullanıcı listede yok — kendi sırasını bul
-            const myTotalRank = await prisma.userScore.groupBy({
-                by: ['userId'],
-                where: {
-                    ...(periodFilter ? { period: periodFilter } : {}),
-                    finalScore: { gt: 0 },
-                },
-                _sum: { finalScore: true },
-            });
-            const sorted = myTotalRank.sort((a, b) =>
-                (b._sum.finalScore ?? 0) - (a._sum.finalScore ?? 0)
-            );
-            const myIdx = sorted.findIndex(s => s.userId === currentUserId);
+            const myIdx = rankedScores.findIndex(s => s.userId === currentUserId);
             if (myIdx !== -1) {
-                const myScore = Math.round(sorted[myIdx]._sum.finalScore ?? 0);
+                const me = userMap.get(currentUserId);
+                const myScore = rankedScores[myIdx].momentum;
                 const myTier = getTierForScore(myScore);
                 myEntry = {
                     rank: myIdx + 1,
                     userId: currentUserId,
-                    name: currentUserName,
-                    handle: null,
-                    image: currentUserImage,
+                    name: me?.name ?? 'Sen',
+                    handle: me?.handle ?? null,
+                    image: me?.image ?? null,
                     momentum: myScore,
                     tier: { key: myTier.key, label: myTier.label, emoji: myTier.emoji, color: myTier.color },
                     isCurrentUser: true,
@@ -160,7 +170,7 @@ export async function GET(req: Request) {
             period,
             entries,
             myEntry,   // null ise zaten listede
-            total: scores.length,
+            total: rankedScores.length,
         });
     } catch (error) {
         console.error("[GET /api/leaderboard]", error);

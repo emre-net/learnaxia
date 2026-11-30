@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity,
   RefreshControl, TextInput, StyleSheet, ScrollView
@@ -49,6 +49,7 @@ export default function ExploreScreen() {
   const [fetchError, setFetchError] = useState(false);
 
   const debouncedSearch = useDebounce(searchQuery, 450);
+  const fetchSeqRef = useRef(0);
 
   const MODULE_TYPE_FILTERS: { id: ModuleTypeFilter; label: string; icon: any }[] = [
     { id: 'ALL', label: language === 'tr' ? 'Tüm Tipler' : 'All Types', icon: 'apps-outline' },
@@ -63,6 +64,7 @@ export default function ExploreScreen() {
 
   const fetchDiscover = useCallback(
     async (offset = 0, append = false) => {
+      const requestId = ++fetchSeqRef.current;
       setFetchError(false);
       try {
         const params = new URLSearchParams();
@@ -83,17 +85,21 @@ export default function ExploreScreen() {
         }
 
         const res = await api.get(`/mobile/discover?${params.toString()}`);
+        if (requestId !== fetchSeqRef.current) return;
         const fetched: DiscoverItem[] = res.data.items || [];
         setItems((prev) => (append ? [...prev, ...fetched] : fetched));
         setTotal(res.data.total || fetched.length);
       } catch (error) {
+        if (requestId !== fetchSeqRef.current) return;
         if (__DEV__) console.error('[ExploreScreen] Error:', error);
         if (!append) setItems([]);
         setFetchError(true);
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
-        setRefreshing(false);
+        if (requestId === fetchSeqRef.current) {
+          setLoading(false);
+          setLoadingMore(false);
+          setRefreshing(false);
+        }
       }
     },
     [activeTab, debouncedSearch, selectedCategory, selectedSubCategory, selectedModuleType]

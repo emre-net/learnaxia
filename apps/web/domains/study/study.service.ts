@@ -103,7 +103,7 @@ export class StudyService {
             }
         });
 
-        if (!dbModule) throw new Error("Module not found");
+        if (!dbModule || dbModule.status === 'ARCHIVED') throw new Error("Module not found");
 
         // 2. Access Check for Guests (userId === null) vs Authenticated Users
         if (!userId) {
@@ -169,17 +169,11 @@ export class StudyService {
         let hasAccess = isPublic || isOwner;
 
         if (!hasAccess) {
-            const [libraryAccess, contentAccess] = await Promise.all([
-                prisma.userModuleLibrary.findUnique({
-                    where: { userId_moduleId: { userId, moduleId } },
-                    select: { userId: true }
-                }),
-                prisma.userContentAccess.findUnique({
-                    where: { userId_resourceId: { userId, resourceId: moduleId } },
-                    select: { userId: true }
-                })
-            ]);
-            hasAccess = Boolean(libraryAccess || contentAccess);
+            const contentAccess = await prisma.userContentAccess.findUnique({
+                where: { userId_resourceId: { userId, resourceId: moduleId } },
+                select: { userId: true }
+            });
+            hasAccess = Boolean(contentAccess);
         }
 
         if (!hasAccess) {
@@ -273,12 +267,8 @@ export class StudyService {
 
 
 
-        // 6. Find Resumption Index (Improved)
-        // Find the index of the first item that doesn't have a CORRECT progress
-        const firstUnsolvedIndex = (dbModule as any).items.findIndex((item: any) => {
-            const progress = itemProgresses.find((p: any) => p.itemId === item.id);
-            return !progress || progress.lastResult !== 'CORRECT';
-        });
+        // 6. Find Resumption Index on the active filtered items array
+        const firstUnsolvedIndex = items.findIndex((item) => item.lastResult !== 'CORRECT');
 
         // 7. Create Session Log
         const session = await prisma.learningSession.create({

@@ -52,10 +52,10 @@ export function StudySummary() {
                 </div>
 
                 <div className="space-y-2">
-                    <h1 className="text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100">
+                    <h1 className="text-3xl font-extrabold tracking-tight text-zinc-100">
                         {isGuestSession ? "Tebrikler! Deneme Turunu Tamamladın!" : dict.title}
                     </h1>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-sm text-zinc-400">
                         {isGuestSession ? "Learnaxia'nın bilimsel öğrenme metodolojisini başarıyla deneyimledin." : dict.subtitle}
                     </p>
                 </div>
@@ -63,16 +63,16 @@ export function StudySummary() {
                 {/* Accuracy & Score */}
                 <div className="grid grid-cols-2 gap-3 w-full">
                     <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center">
-                        <div className="text-3xl font-black text-emerald-600 dark:text-emerald-400">{accuracy}%</div>
-                        <div className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 uppercase font-bold tracking-wider">{dict.accuracy}</div>
+                        <div className="text-3xl font-black text-emerald-400">{accuracy}%</div>
+                        <div className="text-[11px] text-emerald-400/80 uppercase font-bold tracking-wider">{dict.accuracy}</div>
                     </div>
                     <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-center">
-                        <div className="text-3xl font-black text-sky-600 dark:text-sky-400">+{accuracy >= 60 ? 150 : 100}</div>
-                        <div className="text-[11px] text-sky-600/80 dark:text-sky-400/80 uppercase font-bold tracking-wider">Momentum</div>
+                        <div className="text-3xl font-black text-sky-400">+{accuracy >= 60 ? 150 : 100}</div>
+                        <div className="text-[11px] text-sky-400/80 uppercase font-bold tracking-wider">Momentum</div>
                     </div>
                 </div>
 
-                <div className="flex gap-6 text-sm text-muted-foreground font-medium">
+                <div className="flex gap-6 text-sm text-zinc-400 font-medium">
                     <div className="flex items-center gap-2">
                         <CheckCircle2 className="h-4 w-4 text-emerald-500" /> {correctCount} {dict.correct}
                     </div>
@@ -89,10 +89,10 @@ export function StudySummary() {
                                 <Trophy className="h-5 w-5" />
                             </div>
                             <div>
-                                <span className="font-bold text-sm text-zinc-900 dark:text-zinc-100">
+                                <span className="font-bold text-sm text-zinc-100">
                                     150 Momentum Puanı Kazandın!
                                 </span>
-                                <p className="text-xs text-muted-foreground">
+                                <p className="text-xs text-zinc-400">
                                     Serini (streak) başlatmak için adım at
                                 </p>
                             </div>

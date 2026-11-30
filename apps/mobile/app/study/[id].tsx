@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
     View, Text, TouchableOpacity, ScrollView,
     StyleSheet, StatusBar, KeyboardAvoidingView, Platform, Alert
@@ -48,10 +48,10 @@ interface StudyItem {
 const VALID_MODES = ['NORMAL', 'WRONG_ONLY', 'SM2', 'REVIEW', 'QUIZ', 'AI_SMART'];
 
 const SM2_BUTTONS = [
-    { quality: 1, key: 'study.again', fallback: 'Tekrar', color: '#FB7185', bg: 'rgba(244, 63, 94, 0.12)', border: 'rgba(244, 63, 94, 0.35)' },
-    { quality: 2, key: 'study.hard', fallback: 'Zor', color: '#FBBF24', bg: 'rgba(245, 158, 11, 0.12)', border: 'rgba(245, 158, 11, 0.35)' },
-    { quality: 4, key: 'study.good', fallback: 'İyi', color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.35)' },
-    { quality: 5, key: 'study.easy', fallback: 'Kolay', color: '#34D399', bg: 'rgba(16, 185, 129, 0.12)', border: 'rgba(16, 185, 129, 0.35)' },
+    { quality: 1, key: 'study.rate.again', fallback: 'Tekrar', color: '#FB7185', bg: 'rgba(244, 63, 94, 0.12)', border: 'rgba(244, 63, 94, 0.35)' },
+    { quality: 2, key: 'study.rate.hard', fallback: 'Zor', color: '#FBBF24', bg: 'rgba(245, 158, 11, 0.12)', border: 'rgba(245, 158, 11, 0.35)' },
+    { quality: 4, key: 'study.rate.good', fallback: 'İyi', color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.35)' },
+    { quality: 5, key: 'study.rate.easy', fallback: 'Kolay', color: '#34D399', bg: 'rgba(16, 185, 129, 0.12)', border: 'rgba(16, 185, 129, 0.35)' },
 ] as const;
 
 export default function StudyScreen() {
@@ -80,6 +80,9 @@ export default function StudyScreen() {
     const [isOffline, setIsOffline] = useState(false);
     const [reloadTrigger, setReloadTrigger] = useState(0);
     const [navDirection, setNavDirection] = useState<1 | -1>(1);
+    const totalAnsweredRef = useRef(0);
+    const correctCountRef = useRef(0);
+    const gradingLockRef = useRef(false);
 
     useEffect(() => {
         if (loading || sessionComplete || !showTimer) return;
@@ -92,6 +95,9 @@ export default function StudyScreen() {
     useEffect(() => {
         const initStudy = async () => {
             setLoading(true);
+            totalAnsweredRef.current = 0;
+            correctCountRef.current = 0;
+            gradingLockRef.current = false;
             try {
                 OfflineStorageService.processSyncQueue(api).catch(() => {});
 
@@ -147,8 +153,12 @@ export default function StudyScreen() {
     const logItemAnswer = useCallback(
         (quality: number) => {
             const isCorrect = quality >= 3;
-            setTotalAnswered((prev) => prev + 1);
-            if (isCorrect) setCorrectCount((prev) => prev + 1);
+            totalAnsweredRef.current += 1;
+            setTotalAnswered(totalAnsweredRef.current);
+            if (isCorrect) {
+                correctCountRef.current += 1;
+                setCorrectCount(correctCountRef.current);
+            }
 
             if (sessionId && studyModule?.items?.[currentIndex]) {
                 const itemId = studyModule.items[currentIndex].id;
@@ -185,6 +195,7 @@ export default function StudyScreen() {
     );
 
     const advanceCard = useCallback(() => {
+        gradingLockRef.current = false;
         if (currentIndex < (studyModule?.items?.length || 0) - 1) {
             setNavDirection(1);
             setCurrentIndex((prev) => prev + 1);
@@ -195,17 +206,19 @@ export default function StudyScreen() {
             if (isOffline) {
                 OfflineStorageService.queueStudySessionComplete({
                     moduleId: id,
-                    totalAnswered,
-                    correctCount,
+                    totalAnswered: totalAnsweredRef.current,
+                    correctCount: correctCountRef.current,
                     durationSeconds: elapsedSeconds,
                 });
             }
         }
-    }, [currentIndex, studyModule?.items?.length, isOffline, id, totalAnswered, correctCount, elapsedSeconds]);
+    }, [currentIndex, studyModule?.items?.length, isOffline, id, elapsedSeconds]);
 
     // Flashcard SM-2 rating / swipe handler
     const gradeFlashcard = useCallback(
         (quality: number) => {
+            if (gradingLockRef.current) return;
+            gradingLockRef.current = true;
             const isCorrect = logItemAnswer(quality);
             if (isCorrect) {
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -234,6 +247,7 @@ export default function StudyScreen() {
     const prevCard = useCallback(() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         if (currentIndex > 0) {
+            gradingLockRef.current = false;
             setNavDirection(-1);
             setCurrentIndex((prev) => prev - 1);
             setShowAnswer(false);
@@ -347,6 +361,9 @@ export default function StudyScreen() {
                         onPress={() => {
                             setSessionComplete(false);
                             setCurrentIndex(0);
+                            totalAnsweredRef.current = 0;
+                            correctCountRef.current = 0;
+                            gradingLockRef.current = false;
                             setCorrectCount(0);
                             setTotalAnswered(0);
                             setElapsedSeconds(0);

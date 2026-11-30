@@ -12,6 +12,7 @@ import Image from "next/image";
 import { playStudySound } from "@/lib/audio";
 import { resolveTrueFalseAnswer } from "@learnaxia/shared";
 import { RichMathText } from "@/components/shared/rich-math-text";
+import { shouldIgnoreKeyboardShortcut } from "@/lib/dom";
 
 export function TrueFalseRenderer({ item }: { item: any }) {
     const {
@@ -57,7 +58,7 @@ export function TrueFalseRenderer({ item }: { item: any }) {
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (feedback) return;
+            if (feedback || shouldIgnoreKeyboardShortcut(e)) return;
             const key = e.key.toLowerCase();
             if (key === "1" || key === "t" || key === "d") {
                 handleSelect(true);

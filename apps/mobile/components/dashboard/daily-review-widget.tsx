@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, AppState, StyleSheet } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { t } from '@learnaxia/shared';
 import { useLanguage } from '@/hooks/use-language';
 import { BrandLoader } from '@/components/ui/brand-loader';
@@ -51,9 +51,13 @@ export function DailyReviewWidget() {
         }
     }, []);
 
-    useEffect(() => {
-        fetchDailyQueue();
+    useFocusEffect(
+        useCallback(() => {
+            fetchDailyQueue();
+        }, [fetchDailyQueue])
+    );
 
+    useEffect(() => {
         const subscription = AppState.addEventListener('change', nextAppState => {
             if (nextAppState === 'active') {
                 fetchDailyQueue();

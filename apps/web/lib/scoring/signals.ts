@@ -184,12 +184,14 @@ export async function collectSignals(
     const avgSessionsPerDay =
         Object.values(sessionsPerDay).reduce((s, v) => s + v, 0) /
         Math.max(1, Object.keys(sessionsPerDay).length);
-    // 2-3 oturum/gün = 1.0, 1 oturum = 0.5, 4+ = 0.7
+    // Oturum yoksa 0. 2-3 oturum/gün = 1.0, <2 doğrusal ölçek, >3 azalan getiri
     const sessionSpreadScore =
-        avgSessionsPerDay >= 2 && avgSessionsPerDay <= 3
+        sessionLogs.length === 0
+            ? 0
+            : avgSessionsPerDay >= 2 && avgSessionsPerDay <= 3
             ? 1.0
-            : avgSessionsPerDay === 1
-            ? 0.5
+            : avgSessionsPerDay < 2
+            ? clamp(avgSessionsPerDay * 0.5)
             : clamp(1 - (avgSessionsPerDay - 3) * 0.1);
 
     // ── 8. ACCURACY TREND ─────────────────────────────────────────────────
@@ -206,8 +208,9 @@ export async function collectSignals(
             ? prev7.reduce((s, l) => s + l.accuracyRate, 0) / prev7.length
             : avgLast7;
     const delta = avgLast7 - avgPrev7; // -1 ile +1 arası
-    // Normalize: -0.1 delta → 0.0 skor, 0 delta → 0.5, +0.1 delta → 1.0
-    const accuracyTrendScore = clamp(0.5 + delta * 5);
+    // Normalize: veri yoksa 0, -0.1 delta → 0.0 skor, 0 delta → 0.5, +0.1 delta → 1.0
+    const accuracyTrendScore =
+        last7.length === 0 && prev7.length === 0 ? 0 : clamp(0.5 + delta * 5);
 
     // ── 9. REVIEW DEPTH (Zor kartlar) ─────────────────────────────────────
     const weakItems = await prisma.itemProgress.findMany({
@@ -230,12 +233,13 @@ export async function collectSignals(
         journeysCreated,
     ] = await Promise.all([
         prisma.module.count({
-            where: { creatorId: userId, visibility: 'PUBLIC', archivedAt: null },
+            where: { creatorId: userId, visibility: 'PUBLIC', status: { not: 'ARCHIVED' }, archivedAt: null },
         }),
         prisma.module.count({
             where: {
                 creatorId: userId,
                 visibility: 'PRIVATE',
+                status: { not: 'ARCHIVED' },
                 archivedAt: null,
                 createdAt: { gte: period, lt: periodEnd },
             },
@@ -292,7 +296,7 @@ export async function collectSignals(
 
     // ── 13. MAX MODÜL SAVE SAYISI ─────────────────────────────────────────
     const userModules = await prisma.module.findMany({
-        where: { ownerId: userId, visibility: 'PUBLIC', archivedAt: null },
+        where: { ownerId: userId, visibility: 'PUBLIC', status: { not: 'ARCHIVED' }, archivedAt: null },
         select: { id: true },
     });
     const moduleIds = userModules.map(m => m.id);

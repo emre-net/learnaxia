@@ -23,6 +23,14 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
 
         return NextResponse.json({ success: true });
     } catch (error) {
+        if (error instanceof Error) {
+            if (error.message === "Module not found") {
+                return NextResponse.json({ error: "Module not found" }, { status: 404 });
+            }
+            if (error.message.startsWith("Forbidden")) {
+                return NextResponse.json({ error: error.message }, { status: 403 });
+            }
+        }
         console.error("Save Module to Library Error:", error);
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }

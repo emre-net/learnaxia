@@ -44,22 +44,31 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
     const scrollContainerRef = useRef<HTMLDivElement | null>(null)
 
     const [journey, setJourney] = useState<LearningJourney>(initialJourney)
+    const [generationError, setGenerationError] = useState<string | null>(null)
+    const [isCompleting, setIsCompleting] = useState(false)
 
-    // Resume from where the user left off via localStorage
-    const [currentSlideIndex, setCurrentSlideIndex] = useState(() => {
-        if (typeof window !== "undefined") {
-            const savedIndex = localStorage.getItem(`journey_progress_${initialJourney.id}`);
-            return savedIndex ? parseInt(savedIndex, 10) : 0;
-        }
-        return 0;
-    })
+    // Hydrate progress after mount to prevent SSR/CSR mismatch and clamp out-of-bounds indices
+    const [currentSlideIndex, setCurrentSlideIndex] = useState(0)
+    const [hasHydratedIndex, setHasHydratedIndex] = useState(false)
 
-    // Save progress whenever index changes
     useEffect(() => {
+        if (typeof window !== "undefined") {
+            const saved = localStorage.getItem(`journey_progress_${initialJourney.id}`);
+            const parsed = saved ? parseInt(saved, 10) : 0;
+            const maxIdx = Math.max(0, (initialJourney.slides?.length || 1) - 1);
+            const clamped = Number.isFinite(parsed) ? Math.min(Math.max(0, parsed), maxIdx) : 0;
+            setCurrentSlideIndex(clamped);
+            setHasHydratedIndex(true);
+        }
+    }, [initialJourney.id, initialJourney.slides?.length]);
+
+    // Save progress whenever index changes (only after initial hydration)
+    useEffect(() => {
+        if (!hasHydratedIndex) return;
         if (typeof window !== "undefined") {
             localStorage.setItem(`journey_progress_${journey.id}`, currentSlideIndex.toString());
         }
-    }, [currentSlideIndex, journey.id]);
+    }, [hasHydratedIndex, currentSlideIndex, journey.id]);
 
     // Quiz States
     const [showQuiz, setShowQuiz] = useState(false)
@@ -68,17 +77,18 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
 
     const totalExpectedSlides = Array.isArray(journey.syllabus) ? journey.syllabus.length : 0;
     const isGenerating = journey.status === "GENERATING";
-    const currentSlide = journey.slides[currentSlideIndex];
+    const safeSlideIndex = Math.min(currentSlideIndex, Math.max(0, (journey.slides?.length || 1) - 1));
+    const currentSlide = journey.slides?.[safeSlideIndex];
 
     // Lazy Generation Orchestrator (Background sliding)
     useEffect(() => {
-        if (!isGenerating) return;
+        if (!isGenerating || generationError) return;
 
         let isMounted = true;
         let isRequestPending = false;
 
         const generateNextSlide = async () => {
-            if (isRequestPending || !isMounted) return;
+            if (isRequestPending || !isMounted || generationError) return;
 
             const expectedSlidesCount = Array.isArray(journey.syllabus) ? journey.syllabus.length : 0;
             const currentSlides = journey.slides || [];
@@ -110,6 +120,7 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
             if (!nextSyllabusItem) return;
 
             isRequestPending = true;
+            let shouldRetry = true;
 
             try {
                 const res = await fetch('/api/ai/learning-path/generate-slide', {
@@ -125,7 +136,6 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
                 });
 
                 if (res.ok) {
-                    // Slayt üretildi, güncel durumu çekip state'i güncelle
                     const statusRes = await fetch(`/api/ai/learning-path/${journey.id}/status`);
                     if (statusRes.ok) {
                         const statusData = await statusRes.json();
@@ -133,9 +143,16 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
                             setJourney(statusData.journey);
                         }
                     }
+                } else if (res.status >= 400 && res.status < 500) {
+                    shouldRetry = false;
+                    const errPayload = await res.json().catch(() => ({}));
+                    const msg = errPayload.error || (res.status === 402 ? "Yetersiz AI jetonu." : "Slayt üretilemedi.");
+                    if (isMounted) {
+                        setGenerationError(msg);
+                        toast({ title: "Üretim Durduruldu", description: msg, variant: "destructive" });
+                    }
                 } else {
-                    // API hata verirse (rate limit vb) 5 saniye bekle
-                    console.error("Slide generation error response", await res.text());
+                    console.error("Slide generation server error", await res.text());
                     await new Promise(r => setTimeout(r, 5000));
                 }
             } catch (err) {
@@ -143,11 +160,7 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
                 await new Promise(r => setTimeout(r, 5000));
             } finally {
                 isRequestPending = false;
-
-                // Eğer halen eksik varsa döngüyü yeniden tetikle (recursive değil, useEffect dependency ile)
-                // Ancak dependency'e currentSlides.length ekli olduğu için state güncellenince tekrar çalışacaktır.
-                // State güncellenmemişse (örnek hata durumu) manuel tetiklemek gerek:
-                if (isMounted && isGenerating) {
+                if (isMounted && isGenerating && shouldRetry) {
                     setTimeout(generateNextSlide, 1000);
                 }
             }
@@ -156,7 +169,7 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
         generateNextSlide();
 
         return () => { isMounted = false; };
-    }, [isGenerating, journey.id, journey.slides?.length, journey]);
+    }, [isGenerating, generationError, journey.id, journey.slides?.length, journey]);
 
     const handleOptionSelect = (option: string) => {
         if (!currentSlide || !currentSlide.peekingQuestion) return;
@@ -165,7 +178,7 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
         setIsCorrect(option === currentSlide.peekingQuestion.answer);
     }
 
-    const handleNextSlide = () => {
+    const handleNextSlide = async () => {
         if (currentSlideIndex < journey.slides.length - 1) {
             setCurrentSlideIndex(prev => prev + 1);
             setShowQuiz(false);
@@ -173,13 +186,33 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
             setIsCorrect(null);
             scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
-            // Journey complete
+            if (isCompleting) return;
+            setIsCompleting(true);
+            try {
+                await fetch(`/api/mobile/journeys/${journey.id}/complete`, { method: 'POST' });
+            } catch (e) {
+                console.error("Failed to mark journey complete", e);
+            } finally {
+                setIsCompleting(false);
+            }
             toast({
                 title: "Mükemmel İlerleyiş! 🎉",
                 description: "Maceranızı başarıyla tamamladınız. Öğrendiklerinizi kütüphanenizde bulabilirsiniz.",
             });
-            router.push("/dashboard/library");
+            router.push("/dashboard/library?tab=learnings");
         }
+    }
+
+    if (generationError && journey.slides.length === 0) {
+        return (
+            <div className="flex flex-col items-center justify-center flex-1 h-full p-8 text-center bg-[#09090b] text-[#f4f4f5] gap-4">
+                <XCircle className="h-10 w-10 text-rose-400" />
+                <p className="text-zinc-300 max-w-md">{generationError}</p>
+                <Button variant="outline" onClick={() => router.push("/dashboard/library?tab=learnings")}>
+                    Kitaplığa Dön
+                </Button>
+            </div>
+        );
     }
 
     // Loading State (Sadece ilk slayt için bekler)
@@ -204,9 +237,9 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
     const progressPercentage = ((currentSlideIndex + 1) / totalExpectedSlides) * 100;
 
     return (
-        <div ref={scrollContainerRef} className="fixed inset-0 z-[100] bg-slate-50 dark:bg-slate-950 overflow-y-auto flex flex-col">
+        <div ref={scrollContainerRef} className="fixed inset-0 z-[100] bg-[#09090b] text-[#f4f4f5] overflow-y-auto flex flex-col">
             {/* Top Navigation Bar - Zen Header */}
-            <div className="sticky top-0 z-50 bg-slate-50/80 dark:bg-slate-950/80 backdrop-blur-xl py-3 px-4 sm:px-8 flex items-center justify-between border-b border-border/50 shadow-sm">
+            <div className="sticky top-0 z-50 bg-[#09090b]/85 backdrop-blur-xl py-3 px-4 sm:px-8 flex items-center justify-between border-b border-white/[0.06]">
                 <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard")} className="text-muted-foreground hover:bg-slate-200/50 dark:hover:bg-slate-800/50">
                     <ArrowLeft className="h-4 w-4 mr-2" />
                     Çıkış

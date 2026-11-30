@@ -88,13 +88,21 @@ export function LearningsTab({ viewMode, searchQuery, dictionary }: LearningsTab
         j.title.toLowerCase().includes(searchQuery.toLowerCase())
     ) || [];
 
+    const isTr = language === 'tr';
+
     if (filteredJourneys.length === 0) {
         return (
-            <div className="text-center py-20 border-2 border-dashed border-border rounded-xl">
-                <h3 className="text-xl font-semibold mb-2">{searchQuery ? 'No results found' : 'No Learnings Found'}</h3>
-                <p className="text-muted-foreground mb-4">You have not started any interactive learning journeys yet.</p>
+            <div className="text-center py-20 border border-dashed border-zinc-800 bg-[#121215]/70 rounded-2xl p-8">
+                <h3 className="text-xl font-semibold mb-2 text-zinc-100">
+                    {searchQuery ? (isTr ? 'Sonuç Bulunamadı' : 'No Results Found') : (isTr ? 'Öğrenme Rotası Bulunamadı' : 'No Learnings Found')}
+                </h3>
+                <p className="text-zinc-400 mb-4">
+                    {isTr ? 'Henüz interaktif bir öğrenme yolculuğu başlatmadınız.' : 'You have not started any interactive learning journeys yet.'}
+                </p>
                 <Link href="/dashboard/learning/create">
-                    <Button>Start a New Journey</Button>
+                    <Button className="bg-[#f4f4f5] text-zinc-950 hover:bg-zinc-200 font-semibold">
+                        {isTr ? 'Yeni Rota Başlat' : 'Start a New Journey'}
+                    </Button>
                 </Link>
             </div>
         );
@@ -110,25 +118,25 @@ export function LearningsTab({ viewMode, searchQuery, dictionary }: LearningsTab
                 const isGenerating = journey.status === 'GENERATING';
                 const currentSlide = progressMap[journey.id] || 1;
                 const totalSlides = journey._count.slides;
-                const isCompleted = currentSlide >= totalSlides && !isGenerating && totalSlides > 0;
+                const isCompleted = journey.status === 'COMPLETED' || (currentSlide >= totalSlides && !isGenerating && totalSlides > 0);
 
                 return (
                     <Card key={journey.id} className={cn(
-                        "group hover:border-indigo-500/50 transition-all duration-300 overflow-hidden relative",
+                        "group bg-[#121215] border-white/[0.08] hover:border-sky-500/40 transition-all duration-300 overflow-hidden relative",
                         viewMode === 'list' && "flex flex-row items-center"
                     )}>
-                        <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-500 to-emerald-500 opacity-50 group-hover:opacity-100 transition-opacity" />
+                        <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-sky-500 to-emerald-500 opacity-50 group-hover:opacity-100 transition-opacity" />
 
                         <CardContent className={cn(
                             "p-5",
                             viewMode === 'list' ? "flex-1 pb-5" : "pb-2"
                         )}>
                             <div className="flex justify-between items-start mb-2">
-                                <Badge variant="secondary" className="bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400">
+                                <Badge variant="secondary" className="bg-sky-500/10 text-sky-400 border border-sky-500/20">
                                     {journey.topic}
                                 </Badge>
                                 <div className="flex items-center gap-2">
-                                    <span className="text-xs text-muted-foreground flex items-center">
+                                    <span className="text-xs text-zinc-400 flex items-center">
                                         <Clock className="h-3 w-3 mr-1" />
                                         {formatDistanceToNow(new Date(journey.createdAt), {
                                             addSuffix: true,
@@ -138,11 +146,11 @@ export function LearningsTab({ viewMode, searchQuery, dictionary }: LearningsTab
                                     <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="h-7 w-7 text-muted-foreground hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950"
+                                        className="h-7 w-7 text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10"
                                         disabled={deleteMutation.isPending}
                                         onClick={(e) => {
                                             e.preventDefault();
-                                            if (confirm("Bu öğrenme yolculuğunu kalıcı olarak silmek istediğinize emin misiniz?")) {
+                                            if (confirm(isTr ? "Bu öğrenme yolculuğunu kalıcı olarak silmek istediğinize emin misiniz?" : "Are you sure you want to permanently delete this journey?")) {
                                                 deleteMutation.mutate(journey.id);
                                             }
                                         }}
@@ -152,11 +160,17 @@ export function LearningsTab({ viewMode, searchQuery, dictionary }: LearningsTab
                                 </div>
                             </div>
 
-                            <h3 className="font-semibold text-lg line-clamp-2 mt-3">{journey.title}</h3>
+                            <h3 className="font-semibold text-lg line-clamp-2 mt-3 text-zinc-100">{journey.title}</h3>
 
-                            <div className="mt-4 text-sm text-muted-foreground flex flex-col gap-1">
-                                <div>Status: {isGenerating ? <BrandLoader size="sm" className="inline mr-2" /> : (isCompleted ? "Completed" : "Active")}</div>
-                                <div>Progress: {isGenerating ? "Generating..." : `${currentSlide} / ${totalSlides} Slides`}</div>
+                            <div className="mt-4 text-sm text-zinc-400 flex flex-col gap-1">
+                                <div>
+                                    {isTr ? 'Durum:' : 'Status:'}{' '}
+                                    {isGenerating ? <BrandLoader size="sm" className="inline mr-2" /> : (isCompleted ? (isTr ? 'Tamamlandı' : 'Completed') : (isTr ? 'Aktif' : 'Active'))}
+                                </div>
+                                <div>
+                                    {isTr ? 'İlerleme:' : 'Progress:'}{' '}
+                                    {isGenerating ? (isTr ? 'Üretiliyor...' : 'Generating...') : `${currentSlide} / ${totalSlides} ${isTr ? 'Slayt' : 'Slides'}`}
+                                </div>
                             </div>
                         </CardContent>
 
@@ -167,7 +181,11 @@ export function LearningsTab({ viewMode, searchQuery, dictionary }: LearningsTab
                             <Link href={`/dashboard/learning/j/${journey.id}`} className="w-full">
                                 <Button className="w-full gap-2 transition-transform group-hover:scale-[1.02]" variant={isCompleted ? "outline" : "default"}>
                                     <PlayCircle className="h-4 w-4" />
-                                    {isGenerating ? "Check Status" : (isCompleted ? "Review Journey" : "Continue")}
+                                    {isGenerating
+                                        ? (isTr ? "Durumu Gör" : "Check Status")
+                                        : isCompleted
+                                        ? (isTr ? "Tekrar Gözden Geçir" : "Review Journey")
+                                        : (isTr ? "Devam Et" : "Continue")}
                                 </Button>
                             </Link>
                         </CardFooter>

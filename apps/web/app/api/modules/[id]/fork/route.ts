@@ -23,6 +23,14 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
 
         return NextResponse.json(newModule, { status: 201 });
     } catch (error) {
+        if (error instanceof Error) {
+            if (error.message === "Module not found") {
+                return NextResponse.json({ error: error.message }, { status: 404 });
+            }
+            if (error.message.includes("Unauthorized") || error.message.includes("cannot be forked")) {
+                return NextResponse.json({ error: error.message }, { status: 403 });
+            }
+        }
         console.error("Fork Module Error:", error);
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }

@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-    View, Text, FlatList, TouchableOpacity,
+    View, Text, FlatList, TouchableOpacity, KeyboardAvoidingView, Platform,
     RefreshControl, StyleSheet, Alert, Modal, ActivityIndicator, TextInput
 } from 'react-native';
 import { Screen } from '@/components/ui/screen';
@@ -180,13 +180,18 @@ export default function CollectionDetailScreen() {
 
     const handleToggleSaveCollection = async () => {
         if (!collection || isOwner) return;
+        const wasSaved = Boolean(collection.isSaved);
         setActionLoading(true);
         try {
-            await api.post(`/collections/${collection.id}/save`);
+            if (wasSaved) {
+                await api.delete(`/collections/${collection.id}/save`);
+            } else {
+                await api.post(`/collections/${collection.id}/save`);
+            }
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            setCollection((prev) => (prev ? { ...prev, isSaved: !prev.isSaved } : prev));
+            setCollection((prev) => (prev ? { ...prev, isSaved: !wasSaved } : prev));
         } catch (err) {
-            Alert.alert('Hata', extractApiErrorMessage(err, 'Koleksiyon kütüphaneye kaydedilemedi.'));
+            Alert.alert('Hata', extractApiErrorMessage(err, 'Koleksiyon kütüphane işlemi başarısız.'));
         } finally {
             setActionLoading(false);
         }
@@ -491,7 +496,10 @@ export default function CollectionDetailScreen() {
 
             {/* Modal: Edit Collection Metadata */}
             <Modal visible={editModalVisible} transparent animationType="fade" onRequestClose={() => setEditModalVisible(false)}>
-                <View style={styles.modalOverlay}>
+                <KeyboardAvoidingView
+                    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                    style={styles.modalOverlay}
+                >
                     <View style={styles.modalContent}>
                         <View style={styles.modalHeader}>
                             <Text style={styles.modalTitle}>Koleksiyonu Düzenle</Text>
@@ -529,7 +537,7 @@ export default function CollectionDetailScreen() {
                             </Text>
                         </TouchableOpacity>
                     </View>
-                </View>
+                </KeyboardAvoidingView>
             </Modal>
         </Screen>
     );

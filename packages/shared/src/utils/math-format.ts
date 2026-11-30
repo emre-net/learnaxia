@@ -91,12 +91,19 @@ function replaceLatexCommand(
       break;
     }
     const afterCmd = found + token.length;
-    if (/[a-zA-Z]/.test(input[afterCmd] || '') || input[afterCmd] !== '{') {
+    if (/[a-zA-Z]/.test(input[afterCmd] || '')) {
       result += input.slice(idx, afterCmd);
       idx = afterCmd;
       continue;
     }
-    const arg1 = readBalancedBraces(input, afterCmd);
+    let brace1Start = afterCmd;
+    while (brace1Start < input.length && /\s/.test(input[brace1Start])) brace1Start++;
+    if (input[brace1Start] !== '{') {
+      result += input.slice(idx, afterCmd);
+      idx = afterCmd;
+      continue;
+    }
+    const arg1 = readBalancedBraces(input, brace1Start);
     if (!arg1) {
       result += input.slice(idx, afterCmd);
       idx = afterCmd;
@@ -106,7 +113,9 @@ function replaceLatexCommand(
       result += input.slice(idx, found) + formatter(arg1.content);
       idx = arg1.endIndex;
     } else {
-      const arg2 = readBalancedBraces(input, arg1.endIndex);
+      let brace2Start = arg1.endIndex;
+      while (brace2Start < input.length && /\s/.test(input[brace2Start])) brace2Start++;
+      const arg2 = readBalancedBraces(input, brace2Start);
       if (!arg2) {
         result += input.slice(idx, afterCmd);
         idx = afterCmd;
@@ -197,8 +206,8 @@ export interface InlineRun {
 export function parseRichContentBlocks(raw: string): RichBlock[] {
   if (!raw) return [];
 
-  // Normalize HTML tags into structured line markers first
-  const normalized = formatLatexToUnicode(raw)
+  // Normalize HTML tags and decode HTML entities BEFORE LaTeX conversion so math comparisons (<, >) survive intact
+  const htmlNormalized = raw
     .replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, '\n# $1\n')
     .replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, '\n## $1\n')
     .replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, '\n### $1\n')
@@ -209,12 +218,14 @@ export function parseRichContentBlocks(raw: string): RichBlock[] {
     .replace(/<code[^>]*>([\s\S]*?)<\/code>/gi, '`$1`')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(p|div|ul|ol|section)>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
+    .replace(/<\/?[a-zA-Z][^>]*>/g, '')
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"');
+
+  const normalized = formatLatexToUnicode(htmlNormalized);
 
   const lines = normalized.split('\n');
   const blocks: RichBlock[] = [];

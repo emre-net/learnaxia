@@ -1,5 +1,13 @@
 import { Resend } from "resend";
 
+const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
 const getResend = () => {
   if (!process.env.RESEND_API_KEY) {
     console.error('[Mail] RESEND_API_KEY is not set. E-posta gönderilemez.');
@@ -75,23 +83,28 @@ export async function sendVerificationEmail(email: string, token: string) {
 
 export async function sendContactEmail(name: string, email: string, message: string) {
   const adminEmail = process.env.ADMIN_EMAIL || "support@learnaxia.com";
-  console.log(`[Mail] Forwarding contact message from ${email} (${name}) to ${adminEmail}`);
+  const safeSubjectName = name.replace(/[\r\n]+/g, " ").trim().slice(0, 120);
+  const safeHtmlName = escapeHtml(name);
+  const safeHtmlEmail = escapeHtml(email);
+  const safeHtmlMessage = escapeHtml(message);
+  const safeReplyTo = email.replace(/[\r\n]+/g, "").trim();
+  console.log(`[Mail] Forwarding contact message from ${email} (${safeSubjectName}) to ${adminEmail}`);
 
   try {
     const response = await getResend().emails.send({
       from: process.env.MAIL_FROM || "Learnaxia Contact <no-reply@learnaxia.com>",
       to: adminEmail,
-      reply_to: email,
-      subject: `Yeni İletişim Mesajı: ${name}`,
+      reply_to: safeReplyTo,
+      subject: `Yeni İletişim Mesajı: ${safeSubjectName}`,
       text: `Gönderen: ${name} (${email})\n\nMesaj:\n${message}`,
       html: `
         <div style="font-family: sans-serif; padding: 20px; line-height: 1.6; color: #111;">
           <h2>Yeni İletişim Formu Mesajı</h2>
-          <p><strong>İsim:</strong> ${name}</p>
-          <p><strong>E-posta:</strong> ${email}</p>
+          <p><strong>İsim:</strong> ${safeHtmlName}</p>
+          <p><strong>E-posta:</strong> ${safeHtmlEmail}</p>
           <hr />
           <p><strong>Mesaj:</strong></p>
-          <p style="white-space: pre-wrap;">${message}</p>
+          <p style="white-space: pre-wrap;">${safeHtmlMessage}</p>
         </div>
       `,
     });
@@ -112,6 +125,8 @@ export async function sendPasswordResetEmail(
   recipientName?: string | null
 ) {
   console.log(`[Mail] Sending password reset email to: ${email}`);
+  const safeName = escapeHtml(recipientName || "Değerli Kullanıcı");
+  const safeResetUrl = escapeHtml(resetUrl);
 
   const response = await getResend().emails.send({
     from: process.env.MAIL_FROM || "Learnaxia <no-reply@learnaxia.com>",
@@ -125,11 +140,11 @@ export async function sendPasswordResetEmail(
     <p style="margin: 8px 0 0; opacity: 0.9; font-size: 14px; color: #e4e4e7;">Şifre Sıfırlama Talebi</p>
   </div>
   <div style="padding: 32px;">
-    <p style="margin: 0 0 16px; font-size: 16px;">Merhaba ${recipientName || "Değerli Kullanıcı"},</p>
+    <p style="margin: 0 0 16px; font-size: 16px;">Merhaba ${safeName},</p>
     <p style="margin: 0 0 24px; color: #a1a1aa; line-height: 1.6;">
       Hesabınız için şifre sıfırlama talebinde bulundunuz. Aşağıdaki butona tıklayarak yeni şifrenizi belirleyebilirsiniz:
     </p>
-    <a href="${resetUrl}"
+    <a href="${safeResetUrl}"
        style="display: inline-block; background: #38bdf8; color: #09090b; text-decoration: none; padding: 14px 28px; border-radius: 12px; font-weight: 700; font-size: 15px;">
       Şifremi Sıfırla
     </a>
@@ -138,7 +153,7 @@ export async function sendPasswordResetEmail(
     </p>
     <p style="margin: 8px 0 0; color: #52525b; font-size: 12px;">
       Bağlantı çalışmıyorsa bu URL'yi tarayıcınıza yapıştırın:<br />
-      <span style="color: #38bdf8; word-break: break-all;">${resetUrl}</span>
+      <span style="color: #38bdf8; word-break: break-all;">${safeResetUrl}</span>
     </p>
   </div>
 </div>

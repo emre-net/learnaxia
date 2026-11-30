@@ -10,7 +10,10 @@ import { AIService } from "@/domains/ai/ai.service";
 
 const StartJourneySchema = z.object({
     topic: z.string().min(2),
-    depth: z.enum(["shallow", "standard", "deep", "basic"]).default("standard").transform(val => val === "basic" ? "shallow" : val),
+    depth: z
+        .enum(["shallow", "standard", "deep", "basic", "comprehensive"])
+        .default("standard")
+        .transform((val) => (val === "basic" ? "shallow" : val === "comprehensive" ? "deep" : val)),
     syllabus: z.array(z.object({
         order: z.number(),
         title: z.string(),
@@ -35,11 +38,12 @@ export async function POST(req: Request) {
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
+        const currentUserId = userId;
 
         const body = await req.json();
         const { topic, depth, syllabus } = StartJourneySchema.parse(body);
 
-        const user = await prisma.user.findUnique({ where: { id: userId } });
+        const user = await prisma.user.findUnique({ where: { id: currentUserId } });
         const language = user?.language || "tr";
 
         // 1. Validate Topic Meaningfulness
@@ -50,24 +54,28 @@ export async function POST(req: Request) {
             }, { status: 400 });
         }
 
-        // 2. Create the Journey Record in DB
-        const journey = await prisma.learningJourney.create({
-            data: {
-                userId,
-                title: `${topic} Journey`,
-                topic,
-                depth,
-                status: "GENERATING",
-                syllabus: syllabus,
-            }
-        });
+        // 2. Create the Journey + Library Record atomically in DB
+        const journey = await prisma.$transaction(async (tx) => {
+            const created = await tx.learningJourney.create({
+                data: {
+                    userId: currentUserId,
+                    title: `${topic} Journey`,
+                    topic,
+                    depth,
+                    status: "GENERATING",
+                    syllabus: syllabus,
+                }
+            });
 
-        await prisma.userJourneyLibrary.create({
-            data: {
-                userId,
-                journeyId: journey.id,
-                role: "OWNER"
-            }
+            await tx.userJourneyLibrary.create({
+                data: {
+                    userId: currentUserId,
+                    journeyId: created.id,
+                    role: "OWNER"
+                }
+            });
+
+            return created;
         });
 
         return NextResponse.json({

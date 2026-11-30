@@ -26,7 +26,7 @@ import { useTokenWallet } from '@/hooks/use-token-wallet';
 import { TokenWalletBanner } from '@/components/tokens/token-wallet-banner';
 import { syncDailyStudyReminder } from '@/services/study-reminder.service';
 import { OfflineStorageService } from '@/services/offline-storage.service';
-import api from '@/lib/api';
+import api, { setAuthToken } from '@/lib/api';
 import Constants from 'expo-constants';
 import { useFocusEffect, useRouter } from 'expo-router';
 
@@ -34,7 +34,7 @@ const ALL_BADGE_KEYS = Object.keys(BADGE_DEFINITIONS) as BadgeKey[];
 
 export default function ProfileScreen() {
     const router = useRouter();
-    const { user, logout, refreshProfile } = useAuth();
+    const { user, logout, forceLogout, refreshProfile } = useAuth();
     const { language, setLanguage } = useLanguage();
     const { refreshWallet } = useTokenWallet();
     const isTr = language === 'tr';
@@ -145,6 +145,9 @@ export default function ProfileScreen() {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         try {
             const res = await api.post('/user/password', { currentPassword, newPassword });
+            if (res.data?.accessToken) {
+                await setAuthToken(res.data.accessToken, res.data.refreshToken);
+            }
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             setPwModalVisible(false);
             setCurrentPassword('');
@@ -237,11 +240,11 @@ export default function ProfileScreen() {
                     cancelButtonIndex: langs.length,
                     title: 'Dil Seçin',
                 },
-                (idx) => {
+                async (idx) => {
                     if (idx < langs.length) {
                         const chosen = langs[idx].value as 'tr' | 'en';
-                        setLanguage(chosen);
-                        refreshProfile();
+                        await setLanguage(chosen);
+                        await refreshProfile();
                     }
                 }
             );
@@ -251,7 +254,7 @@ export default function ProfileScreen() {
                     text: l.label,
                     onPress: async () => {
                         await setLanguage(l.value as 'tr' | 'en');
-                        refreshProfile();
+                        await refreshProfile();
                     },
                 })),
                 { text: 'İptal', style: 'cancel' as const },
@@ -311,7 +314,7 @@ export default function ProfileScreen() {
                                         try {
                                             await api.delete('/mobile/user/account');
                                             Alert.alert('Hesap Silindi', 'Hesabınız başarıyla silindi.', [
-                                                { text: 'Tamam', onPress: () => logout() },
+                                                { text: 'Tamam', onPress: () => forceLogout() },
                                             ]);
                                         } catch (e) {
                                             Alert.alert('Hata', extractApiErrorMessage(e, 'Hesap silinemedi.'));

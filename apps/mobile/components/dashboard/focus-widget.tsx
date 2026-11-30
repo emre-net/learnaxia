@@ -15,25 +15,24 @@ export function FocusWidget() {
     const [showSettings, setShowSettings] = useState(false);
 
     useEffect(() => {
-        let interval: ReturnType<typeof setInterval>;
-        if (isRunning) {
-            interval = setInterval(() => {
-                setSeconds((s) => {
-                    if (activeTab === 'POMODORO') {
-                        if (s <= 1) {
-                            setIsRunning(false);
-                            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-                            return 0;
-                        }
-                        return s - 1;
-                    } else {
-                        return s + 1;
-                    }
-                });
-            }, 1000);
-        }
+        if (!isRunning) return;
+        const interval = setInterval(() => {
+            setSeconds((s) => {
+                if (activeTab === 'POMODORO') {
+                    return s <= 1 ? 0 : s - 1;
+                }
+                return s + 1;
+            });
+        }, 1000);
         return () => clearInterval(interval);
     }, [isRunning, activeTab]);
+
+    useEffect(() => {
+        if (isRunning && activeTab === 'POMODORO' && seconds === 0) {
+            setIsRunning(false);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        }
+    }, [seconds, isRunning, activeTab]);
 
     const handleTabChange = (mode: 'POMODORO' | 'STOPWATCH') => {
         setActiveTab(mode);
@@ -151,11 +150,11 @@ export function FocusWidget() {
                 </View>
             </View>
 
-            {/* Settings Actions Modal */}
+            {/* Settings Actions Modal (only when not inside fullscreen Modal to prevent stacked Modals) */}
             <Modal
                 animationType="fade"
                 transparent={true}
-                visible={showSettings}
+                visible={showSettings && !isFullscreen}
                 onRequestClose={() => setShowSettings(false)}
             >
                 <TouchableOpacity
@@ -167,11 +166,11 @@ export function FocusWidget() {
                         <Text style={styles.settingsTitle}>{t('dashboard.focus.settingsTitle', currentLang)}</Text>
                         {[15, 25, 45, 60].map((mins) => (
                             <TouchableOpacity key={mins} style={styles.settingsItem} onPress={() => changePomodoroDuration(mins)}>
-                                <Text style={styles.settingsItemText}>{mins} DAKİKA</Text>
+                                <Text style={styles.settingsItemText}>{mins} {currentLang === 'en' ? 'MIN' : 'DAKİKA'}</Text>
                             </TouchableOpacity>
                         ))}
                         <TouchableOpacity style={styles.settingsCloseBtn} onPress={() => setShowSettings(false)}>
-                            <Text style={styles.settingsCloseText}>KAPAT</Text>
+                            <Text style={styles.settingsCloseText}>{currentLang === 'en' ? 'CLOSE' : 'KAPAT'}</Text>
                         </TouchableOpacity>
                     </View>
                 </TouchableOpacity>
@@ -182,13 +181,19 @@ export function FocusWidget() {
                 animationType="slide"
                 transparent={false}
                 visible={isFullscreen}
-                onRequestClose={() => setIsFullscreen(false)}
+                onRequestClose={() => {
+                    setShowSettings(false);
+                    setIsFullscreen(false);
+                }}
             >
                 <View style={styles.fullscreenContainer}>
                     <View style={styles.fullscreenContent}>
                         <TouchableOpacity
                             style={styles.fullscreenCloseBtn}
-                            onPress={() => setIsFullscreen(false)}
+                            onPress={() => {
+                                setShowSettings(false);
+                                setIsFullscreen(false);
+                            }}
                         >
                             <MaterialIcons name="close" size={28} color="#94A3B8" />
                         </TouchableOpacity>
@@ -231,6 +236,26 @@ export function FocusWidget() {
                             </TouchableOpacity>
                         </View>
                     </View>
+
+                    {showSettings && (
+                        <TouchableOpacity
+                            style={[StyleSheet.absoluteFillObject, styles.modalOverlay]}
+                            activeOpacity={1}
+                            onPressOut={() => setShowSettings(false)}
+                        >
+                            <View style={styles.settingsModal}>
+                                <Text style={styles.settingsTitle}>{t('dashboard.focus.settingsTitle', currentLang)}</Text>
+                                {[15, 25, 45, 60].map((mins) => (
+                                    <TouchableOpacity key={mins} style={styles.settingsItem} onPress={() => changePomodoroDuration(mins)}>
+                                        <Text style={styles.settingsItemText}>{mins} {currentLang === 'en' ? 'MIN' : 'DAKİKA'}</Text>
+                                    </TouchableOpacity>
+                                ))}
+                                <TouchableOpacity style={styles.settingsCloseBtn} onPress={() => setShowSettings(false)}>
+                                    <Text style={styles.settingsCloseText}>{currentLang === 'en' ? 'CLOSE' : 'KAPAT'}</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </TouchableOpacity>
+                    )}
                 </View>
             </Modal>
         </View>

@@ -6,6 +6,7 @@ const NOTE_CACHE_PREFIX = 'learnaxia_note_';
 const NOTE_INDEX_KEY = 'learnaxia_offline_note_index';
 const SYNC_QUEUE_KEY = 'learnaxia_offline_sync_queue';
 const DEAD_LETTER_KEY = 'learnaxia_offline_dead_letter';
+const USER_PROFILE_KEY = 'learnaxia_offline_user_profile';
 
 export interface OfflineStudyAnswer {
     id: string;
@@ -143,6 +144,66 @@ export class OfflineStorageService {
     static async getCachedNote(noteId: string): Promise<any | null> {
         try {
             const raw = await AsyncStorage.getItem(`${NOTE_CACHE_PREFIX}${noteId}`);
+            return raw ? JSON.parse(raw) : null;
+        } catch {
+            return null;
+        }
+    }
+
+    /**
+     * Tek bir notu önbelleğe kaydeder ve indeks listesini günceller
+     */
+    static async cacheSingleNote(note: any): Promise<void> {
+        if (!note?.id) return;
+        return this.withLock(async () => {
+            try {
+                await AsyncStorage.setItem(`${NOTE_CACHE_PREFIX}${note.id}`, JSON.stringify(note));
+                const rawIndex = await AsyncStorage.getItem(NOTE_INDEX_KEY);
+                const index: string[] = rawIndex ? JSON.parse(rawIndex) : [];
+                if (!index.includes(note.id)) {
+                    index.unshift(note.id);
+                    await AsyncStorage.setItem(NOTE_INDEX_KEY, JSON.stringify(index));
+                }
+            } catch (error) {
+                console.error('[OfflineStorageService] Error caching single note:', error);
+            }
+        });
+    }
+
+    static async removeCachedNote(noteId: string): Promise<void> {
+        if (!noteId) return;
+        return this.withLock(async () => {
+            try {
+                await AsyncStorage.removeItem(`${NOTE_CACHE_PREFIX}${noteId}`);
+                const rawIndex = await AsyncStorage.getItem(NOTE_INDEX_KEY);
+                if (rawIndex) {
+                    const index: string[] = JSON.parse(rawIndex);
+                    const filtered = index.filter((itemId) => itemId !== noteId);
+                    await AsyncStorage.setItem(NOTE_INDEX_KEY, JSON.stringify(filtered));
+                }
+            } catch (error) {
+                console.error('[OfflineStorageService] Error removing cached note:', error);
+            }
+        });
+    }
+
+    /**
+     * Çevrimdışı oturum sürekliliği için kullanıcı profilini önbelleğe alır
+     */
+    static async cacheUserProfile(profile: any): Promise<void> {
+        if (!profile?.id) return;
+        return this.withLock(async () => {
+            try {
+                await AsyncStorage.setItem(USER_PROFILE_KEY, JSON.stringify(profile));
+            } catch (error) {
+                console.error('[OfflineStorageService] Error caching user profile:', error);
+            }
+        });
+    }
+
+    static async getCachedUserProfile(): Promise<any | null> {
+        try {
+            const raw = await AsyncStorage.getItem(USER_PROFILE_KEY);
             return raw ? JSON.parse(raw) : null;
         } catch {
             return null;

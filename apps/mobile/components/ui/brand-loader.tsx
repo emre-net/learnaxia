@@ -56,13 +56,17 @@ export function BrandLoader({
     opacity: opacity.value * 0.15,
   }));
 
+  const animatedLabelStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+  }));
+
   return (
     <View className={className} style={styles.container}>
       <View style={{ width: finalSize, height: finalSize, position: 'relative', justifyContent: 'center', alignItems: 'center' }}>
         <Animated.View style={[styles.glow, animatedGlowStyle, { width: finalSize * 0.8, height: finalSize * 0.8, borderRadius: finalSize / 2 }]} />
         <Animated.Image source={logoSource} style={[animatedLogoStyle, { width: finalSize, height: finalSize, resizeMode: 'contain' }]} />
       </View>
-      {label && <Animated.Text style={[styles.label, { opacity: opacity.value }]}>{label}</Animated.Text>}
+      {label && <Animated.Text style={[styles.label, animatedLabelStyle]}>{label}</Animated.Text>}
     </View>
   );
 }

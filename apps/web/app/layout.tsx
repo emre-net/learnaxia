@@ -97,8 +97,8 @@ export default async function RootLayout({
           <ReactQueryProvider>
             <ThemeProvider
               attribute="class"
-              defaultTheme="system"
-              enableSystem
+              defaultTheme="dark"
+              enableSystem={false}
               disableTransitionOnChange
             >
               <MotionProvider>

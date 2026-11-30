@@ -10,14 +10,14 @@ import { useRouter } from 'expo-router';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import api from '@/lib/api';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { OfflineStorageService } from '@/services/offline-storage.service';
+import { useAuth } from '@/context/AuthContext';
 import { DrawingCanvas } from '@/components/drawing';
 import { DrawingCanvasData, serializeNoteContent } from '@learnaxia/shared';
 
-const NOTE_CACHE_PREFIX = 'learnaxia_note_';
-
 export default function NewNoteScreen() {
     const router = useRouter();
+    const { user } = useAuth();
     const [title, setTitle] = useState('');
     const [content, setContent] = useState('');
     const [visibility, setVisibility] = useState<'PUBLIC' | 'PRIVATE'>('PRIVATE');
@@ -55,10 +55,14 @@ export default function NewNoteScreen() {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
             if (res.data?.id) {
-                await AsyncStorage.setItem(
-                    `${NOTE_CACHE_PREFIX}${res.data.id}`,
-                    JSON.stringify({ id: res.data.id, title: noteTitle, content: finalContent, visibility })
-                );
+                await OfflineStorageService.cacheSingleNote({
+                    id: res.data.id,
+                    title: noteTitle,
+                    content: finalContent,
+                    visibility,
+                    updatedAt: new Date().toISOString(),
+                    userId: user?.id,
+                });
                 router.replace(`/notes/${res.data.id}` as any);
             } else {
                 router.back();
@@ -66,10 +70,14 @@ export default function NewNoteScreen() {
         } catch (error) {
             if (__DEV__) console.warn('[NewNoteScreen] Remote save failed, saving locally:', error);
             const localId = `local_note_${Date.now()}`;
-            await AsyncStorage.setItem(
-                `${NOTE_CACHE_PREFIX}${localId}`,
-                JSON.stringify({ id: localId, title: noteTitle, content: finalContent, visibility })
-            );
+            await OfflineStorageService.cacheSingleNote({
+                id: localId,
+                title: noteTitle,
+                content: finalContent,
+                visibility,
+                updatedAt: new Date().toISOString(),
+                userId: user?.id,
+            });
             Alert.alert(
                 'Çevrimdışı Kaydedildi',
                 'İnternet bağlantısı kurulamadığı için not cihazınıza kaydedildi.',

@@ -26,8 +26,8 @@ export async function GET(req: Request) {
 
         const limitStr = url.searchParams.get('limit');
         const offsetStr = url.searchParams.get('offset');
-        const limit = limitStr ? parseInt(limitStr, 10) : 50;
-        const offset = offsetStr ? parseInt(offsetStr, 10) : 0;
+        const limit = Math.min(100, Math.max(1, limitStr ? parseInt(limitStr, 10) || 50 : 50));
+        const offset = Math.max(0, offsetStr ? parseInt(offsetStr, 10) || 0 : 0);
 
         const notesPayload = await NoteService.findAll(user.id, { moduleId, itemId, solvedQuestionId }, limit, offset);
         return NextResponse.json(notesPayload);
@@ -56,6 +56,14 @@ export async function POST(req: Request) {
         console.error("Failed to create mobile note:", error);
         if (error instanceof z.ZodError) {
             return NextResponse.json({ error: "Invalid data", details: error.issues }, { status: 400 });
+        }
+        if (error instanceof Error) {
+            if (error.message.startsWith("Access Denied")) {
+                return NextResponse.json({ error: error.message }, { status: 403 });
+            }
+            if (error.message.endsWith("not found")) {
+                return NextResponse.json({ error: error.message }, { status: 404 });
+            }
         }
         return NextResponse.json(
             { error: "Failed to create note" },

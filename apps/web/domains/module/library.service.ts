@@ -16,6 +16,7 @@ export class LibraryService {
         const missingOwnedModules = await prisma.module.findMany({
             where: {
                 ownerId: userId,
+                status: { not: 'ARCHIVED' },
                 id: { notIn: existingLibraryModuleIds }
             },
             select: { id: true, createdAt: true }
@@ -33,8 +34,9 @@ export class LibraryService {
             });
         }
 
-        // 2. Fetch paginated library entries
+        // 2. Fetch paginated library entries (exclude archived modules)
         const moduleWhere = {
+            status: { not: 'ARCHIVED' },
             ...(filters?.search && {
                 OR: [
                     { title: { contains: filters.search, mode: 'insensitive' as any } },
@@ -45,13 +47,11 @@ export class LibraryService {
             ...(filters?.category && filters.category !== 'ALL' && { category: filters.category }),
         };
 
-        const hasModuleFilters = Object.keys(moduleWhere).length > 0;
-
         const total = await prisma.userModuleLibrary.count({
             where: {
                 userId,
                 ...(filters?.role && filters.role !== 'all' && { role: filters.role === 'created' ? 'OWNER' : 'SAVED' }),
-                ...(hasModuleFilters && { module: moduleWhere })
+                module: moduleWhere
             }
         });
 
@@ -59,7 +59,7 @@ export class LibraryService {
             where: {
                 userId,
                 ...(filters?.role && filters.role !== 'all' && { role: filters.role === 'created' ? 'OWNER' : 'SAVED' }),
-                ...(hasModuleFilters && { module: moduleWhere })
+                module: moduleWhere
             },
             include: {
                 module: {
@@ -137,6 +137,24 @@ export class LibraryService {
      * Adds a module to the user's library.
      */
     static async addToLibrary(userId: string, moduleId: string) {
+        const dbModule = await prisma.module.findUnique({
+            where: { id: moduleId },
+            select: { id: true, visibility: true, ownerId: true, status: true }
+        });
+
+        if (!dbModule || dbModule.status === 'ARCHIVED') {
+            throw new Error("Module not found");
+        }
+
+        if ((dbModule as any).visibility !== 'PUBLIC' && dbModule.ownerId !== userId) {
+            const access = await prisma.userContentAccess.findUnique({
+                where: { userId_resourceId: { userId, resourceId: moduleId } }
+            });
+            if (!access) {
+                throw new Error("Forbidden: Cannot save a private module");
+            }
+        }
+
         const existing = await prisma.userModuleLibrary.findUnique({
             where: { userId_moduleId: { userId, moduleId } }
         });
@@ -147,7 +165,7 @@ export class LibraryService {
             data: {
                 userId,
                 moduleId,
-                role: 'SAVED',
+                role: dbModule.ownerId === userId ? 'OWNER' : 'SAVED',
                 lastInteractionAt: new Date()
             }
         });

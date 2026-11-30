@@ -48,6 +48,10 @@ export function DrawingCanvas({
     // Coordinate space width/height used for SVG viewBox parity across Mobile & Web
     const baseWidth = initialData?.canvasWidth || measuredWidth || 340;
     const baseHeight = initialData?.canvasHeight || height;
+    const surfaceHeight =
+        initialData?.canvasWidth && initialData?.canvasHeight && measuredWidth > 0
+            ? Math.max(180, Math.round((measuredWidth / baseWidth) * baseHeight))
+            : height;
 
     // Mutable refs so PanResponder never captures stale tool/path/handler closures
     const pathsRef = useRef<DrawingPath[]>(paths);
@@ -77,8 +81,8 @@ export function DrawingCanvas({
     const measuredWidthRef = useRef(measuredWidth);
     measuredWidthRef.current = measuredWidth;
 
-    const heightRef = useRef(height);
-    heightRef.current = height;
+    const heightRef = useRef(surfaceHeight);
+    heightRef.current = surfaceHeight;
 
     const onChangeRef = useRef(onChange);
     onChangeRef.current = onChange;
@@ -205,8 +209,16 @@ export function DrawingCanvas({
                     return;
                 }
 
-                const finishedPath = currentPathRef.current;
-                if (finishedPath) {
+                const rawFinishedPath = currentPathRef.current;
+                if (rawFinishedPath) {
+                    const pt = lastPointRef.current;
+                    const finishedPath =
+                        !rawFinishedPath.d.includes('Q') && !rawFinishedPath.d.includes('L') && pt
+                            ? {
+                                  ...rawFinishedPath,
+                                  d: `${rawFinishedPath.d} L ${(pt.x + 0.1).toFixed(1)} ${(pt.y + 0.1).toFixed(1)}`,
+                              }
+                            : rawFinishedPath;
                     const updated = [...pathsRef.current, finishedPath];
                     pathsRef.current = updated;
                     setPaths(updated);
@@ -219,8 +231,16 @@ export function DrawingCanvas({
             },
 
             onPanResponderTerminate: () => {
-                const finishedPath = currentPathRef.current;
-                if (finishedPath && activeToolRef.current !== 'eraser') {
+                const rawFinishedPath = currentPathRef.current;
+                if (rawFinishedPath && activeToolRef.current !== 'eraser') {
+                    const pt = lastPointRef.current;
+                    const finishedPath =
+                        !rawFinishedPath.d.includes('Q') && !rawFinishedPath.d.includes('L') && pt
+                            ? {
+                                  ...rawFinishedPath,
+                                  d: `${rawFinishedPath.d} L ${(pt.x + 0.1).toFixed(1)} ${(pt.y + 0.1).toFixed(1)}`,
+                              }
+                            : rawFinishedPath;
                     const updated = [...pathsRef.current, finishedPath];
                     pathsRef.current = updated;
                     setPaths(updated);
@@ -398,14 +418,14 @@ export function DrawingCanvas({
             )}
 
             <View
-                style={[styles.canvasSurface, { height }]}
+                style={[styles.canvasSurface, { height: surfaceHeight }]}
                 onLayout={handleSurfaceLayout}
                 {...panResponder.panHandlers}
             >
                 <Svg
                     style={StyleSheet.absoluteFillObject}
                     width="100%"
-                    height={height}
+                    height={surfaceHeight}
                     viewBox={`0 0 ${baseWidth} ${baseHeight}`}
                     preserveAspectRatio="xMidYMid meet"
                 >

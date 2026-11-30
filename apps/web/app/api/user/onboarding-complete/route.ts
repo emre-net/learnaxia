@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
-import prisma from '@/lib/prisma';
+import { mergeUserSettings } from '@/lib/user-settings';
 
 /**
  * POST /api/user/onboarding-complete
@@ -13,23 +13,11 @@ export async function POST() {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const user = await prisma.user.findUnique({
-            where: { id: session.user.id },
-            select: { settings: true }
-        });
-
-        const currentSettings = (user?.settings as Record<string, unknown>) || {};
-
-        await prisma.user.update({
-            where: { id: session.user.id },
-            data: {
-                settings: {
-                    ...currentSettings,
-                    onboardingComplete: true,
-                    onboardingCompletedAt: new Date().toISOString(),
-                }
-            }
-        });
+        await mergeUserSettings(session.user.id, (currentSettings) => ({
+            ...currentSettings,
+            onboardingComplete: true,
+            onboardingCompletedAt: new Date().toISOString(),
+        }));
 
         return NextResponse.json({ ok: true });
 

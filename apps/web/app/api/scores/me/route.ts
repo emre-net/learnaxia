@@ -4,6 +4,7 @@ import { calculateMomentum, saveAndRecalculate } from "@/lib/scoring/engine";
 import { getTierForScore, getTierProgress, getPointsToNextTier } from "@/lib/scoring/tiers";
 import { getBadgeDetails, type BadgeKey } from "@/lib/scoring/badges";
 import { periodStart } from "@/lib/scoring/signals";
+import { mergeUserSettings } from "@/lib/user-settings";
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
@@ -59,18 +60,13 @@ export async function GET(req: Request) {
             if (Array.isArray(settings.earnedBadges)) {
                 badgeKeys = settings.earnedBadges as BadgeKey[];
             } else {
-                // Eski cache kayıtlarında earnedBadges yoksa bir kere hesapla ve settings'e yaz
+                // Eski cache kayıtlarında earnedBadges yoksa atomik FOR UPDATE ile settings'e yaz
                 const computed = await calculateMomentum(userId, period);
                 badgeKeys = computed.earnedBadges;
-                await prisma.user.update({
-                    where: { id: userId },
-                    data: {
-                        settings: {
-                            ...settings,
-                            earnedBadges: badgeKeys,
-                        },
-                    },
-                });
+                await mergeUserSettings(userId, (curr) => ({
+                    ...curr,
+                    earnedBadges: badgeKeys,
+                }));
             }
         }
 

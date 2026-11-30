@@ -33,6 +33,8 @@ export function StudyHeader() {
     const handleExit = () => {
         if (isGuestSession) {
             router.push('/');
+        } else if (moduleId === 'DAILY_MIXED') {
+            router.push('/dashboard');
         } else {
             router.push(`/dashboard/modules/${moduleId}`);
         }

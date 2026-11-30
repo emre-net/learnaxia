@@ -141,12 +141,12 @@ export default function NewCollectionScreen() {
                             onBlur={() => setFocusedField(null)}
                             returnKeyType="next"
                         />
-                        {title.length >= 2 && (
+                        {title.trim().length >= 3 && (
                             <MaterialIcons name="check-circle" size={20} color="#10B981" />
                         )}
                     </View>
-                    {title.length > 0 && title.length < 2 && (
-                        <Text style={styles.fieldHint}>En az 2 karakter gerekli</Text>
+                    {title.length > 0 && title.trim().length < 3 && (
+                        <Text style={styles.fieldHint}>En az 3 karakter gerekli</Text>
                     )}
 
                     {/* Görünürlük Seçimi */}

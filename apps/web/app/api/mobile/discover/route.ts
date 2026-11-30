@@ -16,8 +16,10 @@ export async function GET(req: Request) {
         const category = searchParams.get("category");
         const subCategory = searchParams.get("subCategory");
         const moduleType = searchParams.get("moduleType");
-        const limit = Math.min(parseInt(searchParams.get("limit") || "20"), 50);
-        const offset = Math.max(parseInt(searchParams.get("offset") || "0"), 0);
+        const rawLimit = parseInt(searchParams.get("limit") || "20", 10);
+        const rawOffset = parseInt(searchParams.get("offset") || "0", 10);
+        const limit = Number.isFinite(rawLimit) ? Math.min(50, Math.max(1, rawLimit)) : 20;
+        const offset = Number.isFinite(rawOffset) ? Math.max(0, rawOffset) : 0;
 
         if (type === "NOTE") {
             const where: any = {

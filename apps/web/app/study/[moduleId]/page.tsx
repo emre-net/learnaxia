@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useRef, useState, Suspense } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { useStudyStore, StudyMode } from "@/stores/study-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -21,12 +21,18 @@ import { StudySummary } from "@/components/study/study-summary";
 function StudyInterface() {
     const { items, currentIndex, mode, nextItem, sessionId, isGuest, moduleId } = useStudyStore();
     const currentItem = items[currentIndex];
+    const cardStartRef = useRef<number>(Date.now());
+
+    useEffect(() => {
+        cardStartRef.current = Date.now();
+    }, [currentItem?.id]);
 
     if (!currentItem) {
         return <StudySummary />;
     }
 
     const handleNext = async (result: any) => {
+        const elapsedMs = Math.min(300_000, Math.max(500, Date.now() - cardStartRef.current));
         try {
             await fetch('/api/study/log', {
                 method: 'POST',
@@ -35,7 +41,7 @@ function StudyInterface() {
                     sessionId,
                     itemId: result.itemId,
                     quality: result.quality,
-                    durationMs: 1000
+                    durationMs: elapsedMs
                 })
             });
 

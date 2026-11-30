@@ -1,8 +1,12 @@
 import prisma from "@/lib/prisma";
+import { assertPublicCategoryValid } from "@/lib/validation/visibility";
 
 export class CollectionService {
 
-    static async create(userId: string, data: { title: string; description?: string; isPublic?: boolean; category?: string; subCategory?: string }) {
+    static async create(
+        userId: string,
+        data: { title: string; description?: string; isPublic?: boolean; category?: string; subCategory?: string; moduleIds?: string[] }
+    ) {
         return await prisma.$transaction(async (tx) => {
             const collection = await tx.collection.create({
                 data: {
@@ -32,6 +36,31 @@ export class CollectionService {
                     accessLevel: 'OWNER'
                 }
             });
+
+            if (data.moduleIds && data.moduleIds.length > 0) {
+                const uniqueModuleIds = Array.from(new Set(data.moduleIds));
+                const accessibleModules = await tx.module.findMany({
+                    where: {
+                        id: { in: uniqueModuleIds },
+                        status: { not: 'ARCHIVED' },
+                        OR: [{ ownerId: userId }, { visibility: 'PUBLIC' }],
+                    },
+                    select: { id: true },
+                });
+                const allowedSet = new Set(accessibleModules.map((m) => m.id));
+                const validIds = uniqueModuleIds.filter((id) => allowedSet.has(id));
+                if (validIds.length !== uniqueModuleIds.length) {
+                    throw new Error("BadRequest: One or more modules are inaccessible or archived");
+                }
+
+                await tx.collectionItem.createMany({
+                    data: validIds.map((moduleId, index) => ({
+                        collectionId: collection.id,
+                        moduleId,
+                        order: index,
+                    })),
+                });
+            }
 
             return collection;
         });
@@ -79,7 +108,7 @@ export class CollectionService {
     }
 
     static async getById(userId: string, collectionId: string) {
-        const [collection, savedRecord] = await Promise.all([
+        const [collection, savedRecord, contentAccess] = await Promise.all([
             prisma.collection.findUnique({
                 where: { id: collectionId },
                 include: {
@@ -87,7 +116,29 @@ export class CollectionService {
                     items: {
                         include: {
                             module: {
-                                select: { id: true, title: true, type: true, status: true, visibility: true, items: { select: { id: true } } }
+                                select: {
+                                    id: true,
+                                    title: true,
+                                    description: true,
+                                    type: true,
+                                    status: true,
+                                    visibility: true,
+                                    isForkable: true,
+                                    isVerified: true,
+                                    category: true,
+                                    subCategory: true,
+                                    createdAt: true,
+                                    ownerId: true,
+                                    owner: { select: { id: true, handle: true, image: true } },
+                                    _count: {
+                                        select: {
+                                            items: true,
+                                            userLibrary: { where: { role: 'SAVED' } },
+                                            forks: true,
+                                            sessions: true,
+                                        }
+                                    }
+                                }
                             }
                         },
                         orderBy: { order: 'asc' }
@@ -98,16 +149,22 @@ export class CollectionService {
             prisma.userCollectionLibrary.findUnique({
                 where: { userId_collectionId: { userId, collectionId } },
                 select: { role: true }
+            }),
+            prisma.userContentAccess.findUnique({
+                where: { userId_resourceId: { userId, resourceId: collectionId } },
+                select: { userId: true }
             })
         ]);
 
         if (!collection) throw new Error("Collection not found");
 
-        if (collection.visibility === 'PRIVATE' && collection.ownerId !== userId && !savedRecord) {
+        if (collection.visibility === 'PRIVATE' && collection.ownerId !== userId && !contentAccess) {
             throw new Error("Unauthorized Access");
         }
 
-        const modules = collection.items.map(item => item.module);
+        const modules = collection.items
+            .map(item => item.module)
+            .filter(mod => mod && mod.status !== 'ARCHIVED' && (mod.visibility === 'PUBLIC' || mod.ownerId === userId));
 
         return {
             ...collection,
@@ -127,6 +184,21 @@ export class CollectionService {
         }
 
         return await prisma.$transaction(async (tx) => {
+            const existing = await tx.collection.findUnique({
+                where: { id: collectionId },
+                select: { visibility: true, category: true, subCategory: true }
+            });
+            if (!existing) {
+                throw new Error("Collection not found");
+            }
+
+            const nextVisibility = data.isPublic !== undefined
+                ? (data.isPublic ? 'PUBLIC' : 'PRIVATE')
+                : existing.visibility;
+            const nextCategory = data.category !== undefined ? (data.category || null) : existing.category;
+            const nextSubCategory = data.subCategory !== undefined ? (data.subCategory || null) : existing.subCategory;
+            assertPublicCategoryValid(nextVisibility, nextCategory, nextSubCategory);
+
             await tx.collection.update({
                 where: { id: collectionId },
                 data: {
@@ -139,11 +211,29 @@ export class CollectionService {
             });
 
             if (data.moduleIds) {
+                const uniqueModuleIds = Array.from(new Set(data.moduleIds));
                 await tx.collectionItem.deleteMany({ where: { collectionId } });
 
-                if (data.moduleIds.length > 0) {
+                if (uniqueModuleIds.length > 0) {
+                    const accessibleModules = await tx.module.findMany({
+                        where: {
+                            id: { in: uniqueModuleIds },
+                            status: { not: 'ARCHIVED' },
+                            OR: [
+                                { ownerId: userId },
+                                { visibility: 'PUBLIC' },
+                            ]
+                        },
+                        select: { id: true }
+                    });
+                    const allowedSet = new Set(accessibleModules.map(m => m.id));
+                    const validIds = uniqueModuleIds.filter(id => allowedSet.has(id));
+                    if (validIds.length !== uniqueModuleIds.length) {
+                        throw new Error("BadRequest: One or more modules are inaccessible or archived");
+                    }
+
                     await tx.collectionItem.createMany({
-                        data: data.moduleIds.map((moduleId, index) => ({
+                        data: validIds.map((moduleId, index) => ({
                             collectionId,
                             moduleId,
                             order: index

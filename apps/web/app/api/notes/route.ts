@@ -23,8 +23,8 @@ export async function GET(req: NextRequest) {
     const moduleId = searchParams.get("moduleId") || undefined;
     const itemId = searchParams.get("itemId") || undefined;
     const solvedQuestionId = searchParams.get("solvedQuestionId") || undefined;
-    const limit = parseInt(searchParams.get("limit") || "12", 10);
-    const offset = parseInt(searchParams.get("offset") || "0", 10);
+    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") || "12", 10) || 12));
+    const offset = Math.max(0, parseInt(searchParams.get("offset") || "0", 10) || 0);
 
     try {
         const notesPayload = await NoteService.findAll(session.user.id, { moduleId, itemId, solvedQuestionId }, limit, offset);
@@ -50,6 +50,14 @@ export async function POST(req: NextRequest) {
     } catch (error) {
         if (error instanceof z.ZodError) {
             return NextResponse.json({ error: "Validation Error", details: error.issues }, { status: 400 });
+        }
+        if (error instanceof Error) {
+            if (error.message.startsWith("Access Denied")) {
+                return NextResponse.json({ error: error.message }, { status: 403 });
+            }
+            if (error.message.endsWith("not found")) {
+                return NextResponse.json({ error: error.message }, { status: 404 });
+            }
         }
         console.error("Failed to create note:", error);
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

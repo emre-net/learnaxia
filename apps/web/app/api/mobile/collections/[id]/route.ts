@@ -65,8 +65,16 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
             return NextResponse.json({ error: "Validation Error", details: error.issues }, { status: 400 });
         }
         console.error("Update Mobile Collection Error:", error);
-        if (error instanceof Error && error.message.includes("Unauthorized")) {
-            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        if (error instanceof Error) {
+            if (error.message.includes("Unauthorized")) {
+                return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+            }
+            if (error.message.includes("not found")) {
+                return NextResponse.json({ error: "Collection not found" }, { status: 404 });
+            }
+            if (error.message.startsWith("BadRequest:")) {
+                return NextResponse.json({ error: error.message.replace(/^BadRequest:\s*/, "") }, { status: 400 });
+            }
         }
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }

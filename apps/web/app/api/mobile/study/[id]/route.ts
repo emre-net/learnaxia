@@ -13,7 +13,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
         const { id: moduleId } = await params;
 
-        const [mod, libraryAccess, contentAccess, settings] = await Promise.all([
+        const [mod, contentAccess, settings] = await Promise.all([
             prisma.module.findUnique({
                 where: { id: moduleId },
                 include: {
@@ -22,10 +22,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
                     }
                 }
             }),
-            prisma.userModuleLibrary.findUnique({
-                where: { userId_moduleId: { userId: user.id, moduleId } },
-                select: { userId: true }
-            }),
             prisma.userContentAccess.findUnique({
                 where: { userId_resourceId: { userId: user.id, resourceId: moduleId } },
                 select: { userId: true }
@@ -33,14 +29,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
             getUserSettings(user.id),
         ]);
 
-        if (!mod) {
+        if (!mod || mod.status === 'ARCHIVED') {
             return NextResponse.json({ message: 'Module not found' }, { status: 404 });
         }
 
         const hasAccess =
             mod.ownerId === user.id ||
             mod.visibility === 'PUBLIC' ||
-            Boolean(libraryAccess) ||
             Boolean(contentAccess);
 
         if (!hasAccess) {

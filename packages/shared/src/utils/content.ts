@@ -36,7 +36,9 @@ export function parseGapSegments(
       segments.push({ type: 'text', content: text.slice(lastIndex, match.index) });
     }
     const token = match[1].trim();
-    const expected = explicitAnswers?.[gapCounter]?.trim() || token;
+    const isBlankPlaceholder = /^[_\s.?…-]+$/.test(token);
+    const explicitAnswer = explicitAnswers?.[gapCounter]?.trim();
+    const expected = isBlankPlaceholder ? (explicitAnswer || token) : (token || explicitAnswer || '');
     segments.push({ type: 'gap', content: expected, gapIndex: gapCounter });
     extracted.push(expected);
     gapCounter++;

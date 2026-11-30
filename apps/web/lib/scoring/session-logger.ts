@@ -19,66 +19,73 @@ interface SessionLogData {
     // SM-2 verisi (ProgressService'den gelir)
     sm2WasDue: boolean;     // Bu kart bugün vadesi gelmişti
     sm2WasOnTime: boolean;  // Vadesi gelmişti ve zamanında yapıldı
+    sm2WasEarly?: boolean;  // Next review'dan >1 gün önce erkenden yapıldı
+}
+
+function getUtcDayStart(date: Date = new Date()): Date {
+    return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 0, 0, 0, 0));
 }
 
 /**
  * Bir kart cevabı loglanır.
- * StudySessionLog upsert (learningSessionId başına 1 kayıt):
- * - İlk çağrıda oluşturulur
- * - Sonraki çağrılarda increment edilir
+ * StudySessionLog upsert (moduleId + source + UTC gün başına 1 kayıt):
  */
 export async function logCardResult(data: SessionLogData): Promise<void> {
     try {
-        // StudySessionLog mevcut mu?
-        const existing = await prisma.studySessionLog.findFirst({
-            where: {
-                userId: data.userId,
-                // LearningSession ile ilişkilendirmek için moduleId + startedAt aynı gün
-                moduleId: data.moduleId,
-                startedAt: {
-                    gte: new Date(new Date().setHours(0, 0, 0, 0)), // bugünün başı
-                },
-            },
-            orderBy: { startedAt: 'desc' },
-        });
+        const utcDayStart = getUtcDayStart();
+        const deltaSec = Math.max(0, Math.round(data.durationMs / 1000));
+        const deltaCorrect = data.isCorrect ? 1 : 0;
+        const deltaDue = data.sm2WasDue ? 1 : 0;
+        const deltaOnTime = data.sm2WasOnTime ? 1 : 0;
+        const deltaEarly = data.sm2WasEarly ? 1 : 0;
 
-        if (!existing) {
-            // Yeni log oluştur
-            await prisma.studySessionLog.create({
-                data: {
+        await prisma.$transaction(async (tx) => {
+            const existing = await tx.studySessionLog.findFirst({
+                where: {
                     userId: data.userId,
                     moduleId: data.moduleId,
                     source: data.source,
-                    startedAt: new Date(),
-                    durationSec: Math.round(data.durationMs / 1000),
-                    cardsAttempted: 1,
-                    cardsCorrect: data.isCorrect ? 1 : 0,
-                    accuracyRate: data.isCorrect ? 1 : 0,
-                    sm2DueCards: data.sm2WasDue ? 1 : 0,
-                    sm2OnTimeCards: data.sm2WasOnTime ? 1 : 0,
-                    sm2EarlyCards: data.sm2WasDue && !data.sm2WasOnTime ? 1 : 0,
+                    startedAt: {
+                        gte: utcDayStart,
+                    },
                 },
+                orderBy: { startedAt: 'desc' },
             });
-        } else {
-            // Mevcut log'u güncelle
-            const newAttempted = existing.cardsAttempted + 1;
-            const newCorrect = existing.cardsCorrect + (data.isCorrect ? 1 : 0);
-            await prisma.studySessionLog.update({
-                where: { id: existing.id },
-                data: {
-                    endedAt: new Date(),
-                    durationSec: existing.durationSec + Math.round(data.durationMs / 1000),
-                    cardsAttempted: newAttempted,
-                    cardsCorrect: newCorrect,
-                    accuracyRate: newCorrect / newAttempted,
-                    sm2DueCards: existing.sm2DueCards + (data.sm2WasDue ? 1 : 0),
-                    sm2OnTimeCards: existing.sm2OnTimeCards + (data.sm2WasOnTime ? 1 : 0),
-                    sm2EarlyCards:
-                        existing.sm2EarlyCards +
-                        (data.sm2WasDue && !data.sm2WasOnTime ? 1 : 0),
-                },
-            });
-        }
+
+            if (!existing) {
+                await tx.studySessionLog.create({
+                    data: {
+                        userId: data.userId,
+                        moduleId: data.moduleId,
+                        source: data.source,
+                        startedAt: new Date(),
+                        durationSec: deltaSec,
+                        cardsAttempted: 1,
+                        cardsCorrect: deltaCorrect,
+                        accuracyRate: deltaCorrect,
+                        sm2DueCards: deltaDue,
+                        sm2OnTimeCards: deltaOnTime,
+                        sm2EarlyCards: deltaEarly,
+                    },
+                });
+            } else {
+                const newAttempted = existing.cardsAttempted + 1;
+                const newCorrect = existing.cardsCorrect + deltaCorrect;
+                await tx.studySessionLog.update({
+                    where: { id: existing.id },
+                    data: {
+                        endedAt: new Date(),
+                        durationSec: { increment: deltaSec },
+                        cardsAttempted: { increment: 1 },
+                        cardsCorrect: { increment: deltaCorrect },
+                        accuracyRate: newCorrect / newAttempted,
+                        sm2DueCards: { increment: deltaDue },
+                        sm2OnTimeCards: { increment: deltaOnTime },
+                        sm2EarlyCards: { increment: deltaEarly },
+                    },
+                });
+            }
+        });
     } catch (err) {
         // Loglama hatası çalışmayı durdurmamalı — sessiz fail
         console.error('[SessionLogger] logCardResult failed:', err);
@@ -87,22 +94,27 @@ export async function logCardResult(data: SessionLogData): Promise<void> {
 
 /**
  * SM-2 kart vadesi kontrolü
- * nextReviewAt ±1 gün içinde yapıldıysa "on-time" sayılır
+ * nextReviewAt ±1 gün içinde yapıldıysa "on-time", >1 gün önce ise "early" sayılır
  */
 export function isSm2OnTime(nextReviewAt: Date | null | undefined): {
     wasDue: boolean;
     wasOnTime: boolean;
+    wasEarly: boolean;
 } {
-    if (!nextReviewAt) return { wasDue: false, wasOnTime: false };
+    if (!nextReviewAt) return { wasDue: false, wasOnTime: false, wasEarly: false };
 
     const now = Date.now();
     const dueTime = nextReviewAt.getTime();
     const oneDayMs = 86_400_000;
 
-    const wasDue = dueTime <= now + oneDayMs; // 1 gün önce veya vadesi geçmiş
-    const wasOnTime = wasDue && dueTime >= now - oneDayMs; // ±1 gün
+    if (dueTime > now + oneDayMs) {
+        return { wasDue: false, wasOnTime: false, wasEarly: true };
+    }
 
-    return { wasDue, wasOnTime };
+    const wasDue = true;
+    const wasOnTime = dueTime >= now - oneDayMs; // ±1 gün
+
+    return { wasDue, wasOnTime, wasEarly: false };
 }
 
 /**

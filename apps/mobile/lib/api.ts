@@ -190,11 +190,15 @@ apiClient.interceptors.response.use(
             originalRequest.headers = originalRequest.headers ?? {};
             originalRequest.headers.Authorization = `Bearer ${accessToken}`;
             return apiClient(originalRequest);
-        } catch (refreshError) {
-            // If refresh fails, clear everything and fail the queue
+        } catch (refreshError: any) {
             processQueue(refreshError, null);
-            await clearAuthToken();
-            notifyAuthFailure();
+            const refreshStatus = refreshError?.response?.status;
+            // Only clear auth tokens & user caches on explicit auth rejection (401/403),
+            // preserving offline session data across transient network errors.
+            if (refreshStatus === 401 || refreshStatus === 403 || !await SecureStore.getItemAsync(REFRESH_TOKEN_KEY)) {
+                await clearAuthToken();
+                notifyAuthFailure();
+            }
 
             return Promise.reject(refreshError);
         } finally {

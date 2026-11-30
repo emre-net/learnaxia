@@ -55,7 +55,10 @@ export async function GET(req: Request) {
         })).sort((a, b) => a.date.localeCompare(b.date));
 
         const allLibraryEntries = await prisma.userModuleLibrary.findMany({
-            where: { userId },
+            where: {
+                userId,
+                module: { status: { not: 'ARCHIVED' } },
+            },
             include: {
                 module: {
                     select: { id: true, title: true }

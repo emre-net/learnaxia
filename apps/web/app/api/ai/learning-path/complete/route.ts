@@ -2,6 +2,11 @@ import { auth } from "@/auth";
 import { getMobileUser } from "@/lib/auth/mobile-jwt";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { z } from "zod";
+
+const CompleteJourneySchema = z.object({
+    journeyId: z.string().min(1),
+});
 
 export async function POST(req: Request) {
     try {
@@ -20,8 +25,12 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const body = await req.json();
-        const { journeyId } = body;
+        const body = await req.json().catch(() => null);
+        const parsed = CompleteJourneySchema.safeParse(body);
+        if (!parsed.success) {
+            return NextResponse.json({ error: "Invalid journeyId" }, { status: 400 });
+        }
+        const { journeyId } = parsed.data;
 
         // Verify ownership
         const userLibrary = await prisma.userJourneyLibrary.findFirst({

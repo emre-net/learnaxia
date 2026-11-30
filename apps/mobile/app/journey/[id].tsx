@@ -9,6 +9,7 @@ import * as Haptics from 'expo-haptics';
 import { t, resolveTrueFalseAnswer } from '@learnaxia/shared';
 import { useLanguage } from '@/hooks/use-language';
 import { NativeRichText } from '@/components/ui/rich-math-text';
+import { useTokenWallet } from '@/hooks/use-token-wallet';
 import api from '@/lib/api';
 
 interface JourneySlide {
@@ -69,6 +70,7 @@ export default function JourneyPlayerScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const router = useRouter();
     const { language } = useLanguage();
+    const { refreshWallet } = useTokenWallet();
     const [journey, setJourney] = useState<Journey | null>(null);
     const [isOwner, setIsOwner] = useState(false);
     const [loading, setLoading] = useState(true);
@@ -135,6 +137,7 @@ export default function JourneyPlayerScreen() {
                 });
 
                 if (res.data?.slide && isMounted) {
+                    refreshWallet();
                     setJourney((prev) =>
                         prev
                             ? {

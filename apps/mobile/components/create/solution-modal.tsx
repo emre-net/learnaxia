@@ -9,6 +9,8 @@ import {
     TextInput,
     Alert,
     Image,
+    KeyboardAvoidingView,
+    Platform,
 } from 'react-native';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -111,7 +113,10 @@ export function SolutionModal({
             transparent={true}
             onRequestClose={onClose}
         >
-            <View style={styles.overlay}>
+            <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                style={styles.overlay}
+            >
                 <Animated.View entering={FadeInDown.duration(240)} style={styles.sheet}>
                     <View style={styles.header}>
                         <View style={styles.headerLeft}>
@@ -135,8 +140,9 @@ export function SolutionModal({
                     </View>
 
                     <ScrollView
-                        style={{ flex: 1 }}
+                        style={{ flexGrow: 0, flexShrink: 1 }}
                         showsVerticalScrollIndicator={false}
+                        keyboardShouldPersistTaps="handled"
                         contentContainerStyle={{ paddingBottom: 16 }}
                     >
                         {hasValidImage && (
@@ -218,7 +224,7 @@ export function SolutionModal({
                         </TouchableOpacity>
                     </View>
                 </Animated.View>
-            </View>
+            </KeyboardAvoidingView>
         </Modal>
     );
 }

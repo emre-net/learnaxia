@@ -3,7 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image } from 'reac
 import Animated, { FadeInDown, FadeIn } from 'react-native-reanimated';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { parseGapSegments, evaluateGapAnswers } from '@learnaxia/shared';
+import { parseGapSegments, evaluateGapAnswers, formatLatexToUnicode } from '@learnaxia/shared';
 import { NativeRichText } from '@/components/ui/rich-math-text';
 
 interface GapCardProps {
@@ -17,8 +17,8 @@ interface GapCardProps {
 export function GapCard({ text, answers, explanation, imageUrl, onAnswer }: GapCardProps) {
     const parsed = useMemo(() => parseGapSegments(text, answers), [text, answers]);
     const gapCount = useMemo(
-        () => Math.max(parsed.answers.length, answers.length),
-        [parsed.answers.length, answers.length]
+        () => parsed.segments.filter((s) => s.type === 'gap').length,
+        [parsed.segments]
     );
     const expectedAnswers = useMemo(
         () => (parsed.answers.length > 0 ? parsed.answers : answers),
@@ -80,7 +80,7 @@ export function GapCard({ text, answers, explanation, imageUrl, onAnswer }: GapC
                         if (seg.type === 'text') {
                             return (
                                 <Text key={i} style={styles.sentenceText}>
-                                    {seg.content}
+                                    {formatLatexToUnicode(seg.content)}
                                 </Text>
                             );
                         }

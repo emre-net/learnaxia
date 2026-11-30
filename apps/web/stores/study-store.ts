@@ -130,6 +130,7 @@ export const useStudyStore = create<StudyState>()(
                 sessionMap: state.sessionMap,
                 moduleId: state.moduleId,
                 mode: state.mode,
+                isGuest: state.isGuest,
                 startTime: state.startTime,
                 items: state.items,
                 currentIndex: state.currentIndex,

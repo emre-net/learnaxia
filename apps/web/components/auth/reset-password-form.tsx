@@ -122,7 +122,7 @@ export function ResetPasswordForm() {
                 </div>
             )}
 
-            {!error && token && (
+            {token && (
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5 relative z-10">
                         <FormField

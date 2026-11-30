@@ -83,7 +83,7 @@ export function MobileBottomNav() {
                             className="flex flex-col items-center justify-center py-1 px-3 relative group active:scale-95 transition-transform duration-150"
                         >
                             {isActive && (
-                                <motion.div 
+                                <motion.div
                                     layoutId="nav-active"
                                     className="absolute inset-0 bg-sky-500/12 rounded-2xl -z-10"
                                     transition={{ type: "spring", stiffness: 380, damping: 30 }}

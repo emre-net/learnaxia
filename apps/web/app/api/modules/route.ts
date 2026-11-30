@@ -113,8 +113,10 @@ export async function GET(req: Request) {
         const { searchParams } = new URL(req.url);
         const scope = searchParams.get("scope") || "library";
         const search = searchParams.get("search") || "";
-        const limit = parseInt(searchParams.get("limit") || "12", 10);
-        const offset = parseInt(searchParams.get("offset") || "0", 10);
+        const rawLimit = parseInt(searchParams.get("limit") || "12", 10);
+        const rawOffset = parseInt(searchParams.get("offset") || "0", 10);
+        const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, rawLimit)) : 12;
+        const offset = Number.isFinite(rawOffset) ? Math.max(0, rawOffset) : 0;
 
         const type = searchParams.get("type") || undefined;
         const category = searchParams.get("category") || undefined;

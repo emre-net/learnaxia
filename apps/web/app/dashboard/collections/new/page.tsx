@@ -124,7 +124,7 @@ export default function NewCollectionPage() {
 
         setIsSubmitting(true);
         try {
-            // 1. Create the collection
+            // Atomic creation including optional selected moduleIds in a single transaction
             const res = await fetch('/api/collections', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -133,27 +133,14 @@ export default function NewCollectionPage() {
                     description,
                     category,
                     subCategory,
-                    visibility
+                    visibility,
+                    moduleIds: selectedModuleIds,
                 })
             });
 
             if (!res.ok) {
                 const errorData = await res.json();
                 throw new Error(errorData.error || 'Koleksiyon oluşturulamadı');
-            }
-
-            const collection = await res.json();
-
-            // 2. If modules selected, update the collection
-            if (selectedModuleIds.length > 0) {
-                const updateRes = await fetch(`/api/collections/${collection.id}`, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        moduleIds: selectedModuleIds
-                    })
-                });
-                if (!updateRes.ok) throw new Error('Modüller eklenirken hata oluştu');
             }
 
             toast({
@@ -454,30 +441,6 @@ export default function NewCollectionPage() {
                     </div>
                 </div>
             )}
-            {/* Debug Section (Only visible during troubleshooting) */}
-            <div className="mt-20 p-4 border-t border-dashed opacity-20 hover:opacity-100 transition-opacity">
-                <details>
-                    <summary className="text-xs font-mono cursor-pointer uppercase tracking-widest">Sistem Bilgileri (Hata Ayıklama)</summary>
-                    <div className="mt-4 grid grid-cols-2 gap-4 text-[10px] font-mono bg-muted p-4 rounded text-muted-foreground">
-                        <div>
-                            <p>Scope: {scope}</p>
-                            <p>URL: {scope === 'discover' ? `/api/modules?scope=discover&search=${searchQuery}` : '/api/modules'}</p>
-                            <p>Raw Items: {rawItems?.length || 0}</p>
-                            <p>Filtered Items: {libraryItems?.length || 0}</p>
-                            <p>User ID (First Item): {rawItems?.[0]?.userId?.slice(0, 8) || "Bulunamadı"}...</p>
-                        </div>
-                        <div>
-                            <p>Search Query: "{searchQuery}"</p>
-                            <p>Loading: {isLoading ? "Evet" : "Hayır"}</p>
-                            <p>Error: {error ? (error as any).message : "Yok"}</p>
-                            <p>Time: {new Date().toLocaleTimeString()}</p>
-                        </div>
-                        <div className="col-span-2 pt-2 border-t border-border/10">
-                            <p>Raw Data Sample: {JSON.stringify(rawItems?.slice(0, 1), null, 2)}</p>
-                        </div>
-                    </div>
-                </details>
-            </div>
         </div>
     );
 }
