@@ -168,7 +168,7 @@ export function Sidebar({ className, onNavigate, layoutScope = "desktop" }: Side
                                         <motion.span
                                             layoutId="sidebar-active-bg"
                                             transition={{ type: "spring", stiffness: 360, damping: 32 }}
-                                            className="absolute inset-0 rounded-xl bg-[#18181b] border border-white/[0.08] -z-0"
+                                            className="absolute inset-0 rounded-xl bg-[#18181b] border border-white/[0.08] z-0"
                                         />
                                     )}
                                     <route.icon className={cn(

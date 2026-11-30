@@ -8,7 +8,7 @@ import { getStudyDictionary } from "@/lib/i18n/dictionaries";
 import { AlertCircle, Sparkles } from "lucide-react";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { Button } from "@/components/ui/button";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 
 import { StudyHeader } from "@/components/study/study-header";
 import { FlashcardRenderer } from "@/components/study/flashcard-renderer";
@@ -63,24 +63,21 @@ function DailyStudyInterface() {
             </div>
 
             <div className="flex-1 w-full flex flex-col items-center justify-center max-w-5xl -mt-6">
-                <AnimatePresence mode="wait">
-                    <motion.div
-                        key={currentItem.id}
-                        initial={{ opacity: 0, x: 24, scale: 0.99 }}
-                        animate={{ opacity: 1, x: 0, scale: 1 }}
-                        exit={{ opacity: 0, x: -24, scale: 0.99 }}
-                        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                        className="w-full flex justify-center"
-                    >
-                        {(() => {
-                            const itemType = currentItem.type as string;
-                            if (mode === 'QUIZ' || itemType === 'MC') return <QuizRenderer item={currentItem} />;
-                            if (itemType === 'TRUE_FALSE' || itemType === 'TF') return <TrueFalseRenderer item={currentItem} />;
-                            if (itemType === 'GAP') return <GapRenderer item={currentItem} />;
-                            return <FlashcardRenderer item={currentItem} />;
-                        })()}
-                    </motion.div>
-                </AnimatePresence>
+                <motion.div
+                    key={currentItem.id}
+                    initial={{ opacity: 0, x: 20, scale: 0.99 }}
+                    animate={{ opacity: 1, x: 0, scale: 1 }}
+                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                    className="w-full flex justify-center"
+                >
+                    {(() => {
+                        const itemType = currentItem.type as string;
+                        if (mode === 'QUIZ' || itemType === 'MC') return <QuizRenderer item={currentItem} />;
+                        if (itemType === 'TRUE_FALSE' || itemType === 'TF') return <TrueFalseRenderer item={currentItem} />;
+                        if (itemType === 'GAP') return <GapRenderer item={currentItem} />;
+                        return <FlashcardRenderer item={currentItem} />;
+                    })()}
+                </motion.div>
 
                 <StudyControls onNext={handleNext} />
             </div>

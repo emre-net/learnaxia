@@ -28,7 +28,7 @@ export function HapticTab({ children, style, onPressIn, onPressOut, ...props }: 
         onPressOut?.(ev);
       }}
     >
-      <Animated.View style={[{ alignItems: 'center', justifyContent: 'center' }, animatedStyle]}>
+      <Animated.View style={[{ width: '100%', alignItems: 'center' }, animatedStyle]}>
         {children}
       </Animated.View>
     </PlatformPressable>

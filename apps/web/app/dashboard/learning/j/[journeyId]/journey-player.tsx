@@ -11,7 +11,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { toast } from "@/components/ui/use-toast"
 import { sanitizeHtml } from "@/lib/sanitize-html"
-import { AnimatePresence, motion } from "framer-motion"
+import { motion } from "framer-motion"
 
 // Needs to match the Prisma Schema output + our API
 interface PeekingQuestion {
@@ -237,12 +237,10 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
             </div>
 
             {currentSlide ? (
-                <AnimatePresence mode="wait">
                 <motion.div
                     key={currentSlide.id}
-                    initial={{ opacity: 0, x: 24 }}
+                    initial={{ opacity: 0, x: 20 }}
                     animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -24 }}
                     transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                     className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-10 lg:py-16"
                 >
@@ -396,7 +394,6 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
                         </div>
                     )}
                 </motion.div>
-                </AnimatePresence>
             ) : (
                 <div className="flex items-center justify-center p-12 flex-1">
                     <div className="text-center animate-in fade-in zoom-in duration-500">

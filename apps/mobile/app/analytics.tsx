@@ -438,17 +438,6 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         fontSize: 14,
     },
-    masteryTrack: {
-        height: 6,
-        backgroundColor: '#18181B',
-        borderRadius: 3,
-        overflow: 'hidden',
-    },
-    masteryFill: {
-        height: '100%',
-        backgroundColor: '#38BDF8',
-        borderRadius: 3,
-    },
     errorIconWrapper: {
         width: 72,
         height: 72,

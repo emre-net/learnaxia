@@ -1,7 +1,7 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
     View, Text, TouchableOpacity, ScrollView,
-    StyleSheet, StatusBar, KeyboardAvoidingView, Platform, Alert, Image
+    StyleSheet, StatusBar, KeyboardAvoidingView, Platform, Alert
 } from 'react-native';
 import { Screen } from '@/components/ui/screen';
 import { BrandLoader } from '@/components/ui/brand-loader';
@@ -11,11 +11,8 @@ import Animated, {
     FadeIn, FadeInDown,
     SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight,
     ZoomIn,
-    useSharedValue, useAnimatedStyle, withTiming, withSpring,
-    interpolate, Extrapolation, runOnJS,
 } from 'react-native-reanimated';
 import { AnimatedProgressBar } from '@/components/ui/animated-progress-bar';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
 import { t, resolveTrueFalseAnswer } from '@learnaxia/shared';
 import { useLanguage } from '@/hooks/use-language';
@@ -24,7 +21,7 @@ import api from '@/lib/api';
 import { MCCard } from '@/components/study/mc-card';
 import { TrueFalseCard } from '@/components/study/tf-card';
 import { GapCard } from '@/components/study/gap-card';
-import { NativeRichText } from '@/components/ui/rich-math-text';
+import { FlashcardStage } from '@/components/study/flashcard-stage';
 import { OfflineStorageService } from '@/services/offline-storage.service';
 
 interface StudyItem {
@@ -83,47 +80,6 @@ export default function StudyScreen() {
     const [isOffline, setIsOffline] = useState(false);
     const [reloadTrigger, setReloadTrigger] = useState(0);
     const [navDirection, setNavDirection] = useState<1 | -1>(1);
-
-    // 3D Flip + Swipe Gestures
-    const flipProgress = useSharedValue(0);
-    const dragX = useSharedValue(0);
-
-    const frontAnimStyle = useAnimatedStyle(() => ({
-        transform: [{ rotateY: `${interpolate(flipProgress.value, [0, 1], [0, 180], Extrapolation.CLAMP)}deg` }],
-        backfaceVisibility: 'hidden',
-    }));
-
-    const backAnimStyle = useAnimatedStyle(() => ({
-        transform: [{ rotateY: `${interpolate(flipProgress.value, [0, 1], [180, 360], Extrapolation.CLAMP)}deg` }],
-        backfaceVisibility: 'hidden',
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-    }));
-
-    const swipeCardStyle = useAnimatedStyle(() => ({
-        transform: [
-            { translateX: dragX.value },
-            { rotateZ: `${interpolate(dragX.value, [-180, 0, 180], [-7, 0, 7], Extrapolation.CLAMP)}deg` },
-        ],
-    }));
-
-    const rightOverlayStyle = useAnimatedStyle(() => ({
-        opacity: interpolate(dragX.value, [25, 110], [0, 1], Extrapolation.CLAMP),
-    }));
-
-    const leftOverlayStyle = useAnimatedStyle(() => ({
-        opacity: interpolate(dragX.value, [-110, -25], [1, 0], Extrapolation.CLAMP),
-    }));
-
-    const triggerFlip = useCallback(
-        (toAnswer: boolean) => {
-            flipProgress.value = withTiming(toAnswer ? 1 : 0, { duration: 360 });
-        },
-        [flipProgress]
-    );
 
     useEffect(() => {
         if (loading || sessionComplete || !showTimer) return;
@@ -233,8 +189,6 @@ export default function StudyScreen() {
             setNavDirection(1);
             setCurrentIndex((prev) => prev + 1);
             setShowAnswer(false);
-            triggerFlip(false);
-            dragX.value = 0;
             setStartTime(Date.now());
         } else {
             setSessionComplete(true);
@@ -247,7 +201,7 @@ export default function StudyScreen() {
                 });
             }
         }
-    }, [currentIndex, studyModule?.items?.length, triggerFlip, dragX, isOffline, id, totalAnswered, correctCount, elapsedSeconds]);
+    }, [currentIndex, studyModule?.items?.length, isOffline, id, totalAnswered, correctCount, elapsedSeconds]);
 
     // Flashcard SM-2 rating / swipe handler
     const gradeFlashcard = useCallback(
@@ -274,12 +228,8 @@ export default function StudyScreen() {
 
     const handleFlip = useCallback(() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        setShowAnswer((prev) => {
-            const next = !prev;
-            triggerFlip(next);
-            return next;
-        });
-    }, [triggerFlip]);
+        setShowAnswer((prev) => !prev);
+    }, []);
 
     const prevCard = useCallback(() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -287,10 +237,8 @@ export default function StudyScreen() {
             setNavDirection(-1);
             setCurrentIndex((prev) => prev - 1);
             setShowAnswer(false);
-            triggerFlip(false);
-            dragX.value = 0;
         }
-    }, [currentIndex, triggerFlip, dragX]);
+    }, [currentIndex]);
 
     const toggleBookmark = useCallback(
         (itemId: string) => {
@@ -332,32 +280,6 @@ export default function StudyScreen() {
             router.back();
         }
     }, [totalAnswered, sessionComplete, router]);
-
-    const panGesture = useMemo(
-        () =>
-            Gesture.Pan()
-                .activeOffsetX([-20, 20])
-                .failOffsetY([-15, 15])
-                .onUpdate((e) => {
-                    dragX.value = e.translationX;
-                })
-                .onEnd((e) => {
-                    if (e.translationX > 105) {
-                        dragX.value = withTiming(380, { duration: 180 }, () => {
-                            dragX.value = 0;
-                            runOnJS(gradeFlashcard)(4);
-                        });
-                    } else if (e.translationX < -105) {
-                        dragX.value = withTiming(-380, { duration: 180 }, () => {
-                            dragX.value = 0;
-                            runOnJS(gradeFlashcard)(1);
-                        });
-                    } else {
-                        dragX.value = withSpring(0, { damping: 16, stiffness: 160 });
-                    }
-                }),
-        [dragX, gradeFlashcard]
-    );
 
     const formatTimer = (sec: number) => {
         const m = Math.floor(sec / 60);
@@ -429,7 +351,6 @@ export default function StudyScreen() {
                             setTotalAnswered(0);
                             setElapsedSeconds(0);
                             setShowAnswer(false);
-                            triggerFlip(false);
                             setReloadTrigger((r) => r + 1);
                         }}
                     >
@@ -454,7 +375,6 @@ export default function StudyScreen() {
 
     const c = currentItem.content || {};
     const img = c.image || c.imageUrl || '';
-    const hasValidImage = Boolean(img && (img.startsWith('data:') || img.startsWith('http')));
     const progress = ((currentIndex + 1) / studyModule.items.length) * 100;
     const isBookmarked = bookmarkedItems.has(currentItem.id);
 
@@ -544,71 +464,17 @@ export default function StudyScreen() {
                                 />
                             </ScrollView>
                         ) : (
-                            <View style={{ flex: 1, justifyContent: 'center' }}>
-                                <GestureDetector gesture={panGesture}>
-                                    <Animated.View style={swipeCardStyle}>
-                                        <TouchableOpacity activeOpacity={0.96} onPress={handleFlip} style={styles.flashcard}>
-                                            <Animated.View style={[styles.cardFace, frontAnimStyle]}>
-                                                <View style={styles.label}>
-                                                    <Text style={styles.labelText}>{t('study.question', language)}</Text>
-                                                </View>
-                                                {hasValidImage && (
-                                                    <View style={styles.cardImageWrap}>
-                                                        <Image source={{ uri: img }} style={styles.cardImage} resizeMode="contain" />
-                                                    </View>
-                                                )}
-                                                <ScrollView
-                                                    contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
-                                                    showsVerticalScrollIndicator={false}
-                                                >
-                                                    <NativeRichText
-                                                        text={String(c.front || c.question || c.content || 'Soru yok')}
-                                                        style={styles.cardText}
-                                                    />
-                                                </ScrollView>
-                                                <View style={styles.tapHint}>
-                                                    <Ionicons name="sync-outline" size={14} color="#71717A" />
-                                                    <Text style={styles.tapHintText}>{t('study.tapToFlip', language)}</Text>
-                                                </View>
-                                            </Animated.View>
-
-                                            <Animated.View style={[styles.cardFace, styles.cardFaceBack, backAnimStyle]}>
-                                                <View style={[styles.label, { borderColor: 'rgba(56, 189, 248, 0.3)' }]}>
-                                                    <Text style={[styles.labelText, { color: '#38BDF8' }]}>
-                                                        {t('study.answer', language)}
-                                                    </Text>
-                                                </View>
-                                                <ScrollView
-                                                    contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
-                                                    showsVerticalScrollIndicator={false}
-                                                >
-                                                    <NativeRichText
-                                                        text={String(c.back || c.answer || 'Cevap yok')}
-                                                        style={styles.cardText}
-                                                    />
-                                                    {c.explanation && (
-                                                        <Text style={styles.cardExplanationText}>{String(c.explanation)}</Text>
-                                                    )}
-                                                </ScrollView>
-                                                <View style={styles.tapHint}>
-                                                    <Ionicons name="sync-outline" size={14} color="#38BDF8" />
-                                                    <Text style={[styles.tapHintText, { color: '#38BDF8' }]}>
-                                                        {t('study.swipeHint', language)}
-                                                    </Text>
-                                                </View>
-                                            </Animated.View>
-
-                                            {/* Swipe Overlay Indicators */}
-                                            <Animated.View style={[styles.swipeTagRight, rightOverlayStyle]} pointerEvents="none">
-                                                <Text style={styles.swipeTagRightText}>İyi</Text>
-                                            </Animated.View>
-                                            <Animated.View style={[styles.swipeTagLeft, leftOverlayStyle]} pointerEvents="none">
-                                                <Text style={styles.swipeTagLeftText}>Tekrar</Text>
-                                            </Animated.View>
-                                        </TouchableOpacity>
-                                    </Animated.View>
-                                </GestureDetector>
-                            </View>
+                            <FlashcardStage
+                                key={currentItem.id}
+                                frontText={String(c.front || c.question || c.content || 'Soru yok')}
+                                backText={String(c.back || c.answer || 'Cevap yok')}
+                                explanation={c.explanation ? String(c.explanation) : undefined}
+                                imageUrl={img}
+                                flipped={showAnswer}
+                                onToggleFlip={handleFlip}
+                                onGrade={gradeFlashcard}
+                                language={language}
+                            />
                         )}
                     </Animated.View>
                 </View>
@@ -645,7 +511,7 @@ export default function StudyScreen() {
                             <Ionicons name="eye-outline" size={18} color="#09090B" />
                         </TouchableOpacity>
                     ) : showAnswer ? (
-                        <Animated.View entering={FadeIn.duration(180)} style={{ flex: 1 }}>
+                        <Animated.View entering={FadeIn.duration(180)}>
                             <TouchableOpacity onPress={advanceCard} activeOpacity={0.8} style={styles.nextBtn}>
                                 <Text style={styles.nextBtnText}>
                                     {currentIndex === studyModule.items.length - 1 ? 'Bitir' : 'Sıradaki'}
@@ -699,18 +565,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 8,
     },
-    progressTrack: {
-        height: 4,
-        width: 76,
-        backgroundColor: '#27272A',
-        borderRadius: 99,
-        overflow: 'hidden',
-    },
-    progressFill: {
-        height: '100%',
-        backgroundColor: '#38BDF8',
-        borderRadius: 99,
-    },
     progressText: {
         color: '#71717A',
         fontSize: 11,
@@ -730,111 +584,6 @@ const styles = StyleSheet.create({
         flexGrow: 1,
         justifyContent: 'center',
         paddingVertical: 12,
-    },
-    flashcard: {
-        width: '100%',
-        minHeight: 420,
-        borderRadius: 28,
-        backgroundColor: '#121215',
-        borderWidth: 1,
-        borderColor: '#27272A',
-        overflow: 'hidden',
-    },
-    cardFace: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        padding: 26,
-        backfaceVisibility: 'hidden',
-        backgroundColor: '#121215',
-    },
-    cardFaceBack: {
-        backgroundColor: '#141418',
-    },
-    label: {
-        paddingHorizontal: 12,
-        paddingVertical: 5,
-        borderRadius: 99,
-        backgroundColor: '#18181B',
-        borderWidth: 1,
-        borderColor: '#27272A',
-    },
-    labelText: {
-        color: '#A1A1AA',
-        fontWeight: '700',
-        fontSize: 11,
-    },
-    cardImageWrap: {
-        width: '100%',
-        height: 130,
-        borderRadius: 12,
-        backgroundColor: '#18181B',
-        overflow: 'hidden',
-        marginTop: 10,
-    },
-    cardImage: {
-        width: '100%',
-        height: '100%',
-    },
-    cardText: {
-        color: '#F4F4F5',
-        fontSize: 22,
-        fontWeight: '700',
-        textAlign: 'center',
-        lineHeight: 31,
-    },
-    cardExplanationText: {
-        color: '#A1A1AA',
-        fontSize: 13,
-        textAlign: 'center',
-        marginTop: 14,
-        lineHeight: 19,
-    },
-    tapHint: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-    tapHintText: {
-        color: '#71717A',
-        fontSize: 12,
-        fontWeight: '500',
-    },
-    swipeTagRight: {
-        position: 'absolute',
-        top: 22,
-        left: 22,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 10,
-        borderWidth: 1.5,
-        borderColor: '#38BDF8',
-        backgroundColor: 'rgba(56, 189, 248, 0.16)',
-    },
-    swipeTagRightText: {
-        color: '#38BDF8',
-        fontWeight: '800',
-        fontSize: 13,
-    },
-    swipeTagLeft: {
-        position: 'absolute',
-        top: 22,
-        right: 22,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 10,
-        borderWidth: 1.5,
-        borderColor: '#FB7185',
-        backgroundColor: 'rgba(244, 63, 94, 0.16)',
-    },
-    swipeTagLeftText: {
-        color: '#FB7185',
-        fontWeight: '800',
-        fontSize: 13,
     },
     controls: {
         paddingHorizontal: 18,

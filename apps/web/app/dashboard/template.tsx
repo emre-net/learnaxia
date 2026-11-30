@@ -8,9 +8,16 @@ import type { ReactNode } from "react";
  * Dashboard route transition wrapper.
  * Renders inside `dashboard/layout.tsx` so navigating between dashboard pages
  * smoothly settles content without remounting the sidebar or bottom nav.
+ * Fullscreen routes (`fixed inset-0 z-[100]`) skip wrapper transform/opacity
+ * so the dashboard sidebar stacking context never bleeds over them.
  */
 export function DashboardRouteTransition({ children }: { children: ReactNode }) {
     const pathname = usePathname();
+    const isFullscreenRoute = pathname.startsWith("/dashboard/learning/j/");
+
+    if (isFullscreenRoute) {
+        return <>{children}</>;
+    }
 
     return (
         <motion.div
