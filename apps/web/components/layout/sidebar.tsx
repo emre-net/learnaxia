@@ -25,7 +25,9 @@ import { LayoutGroup, motion } from "framer-motion"
 
 function UserCard() {
     const { data: session } = useSession()
-    const userName = (session?.user as any)?.handle || session?.user?.name || session?.user?.email?.split('@')[0] || 'Kullanıcı'
+    const { t, language } = useTranslation()
+    const isTr = language === "tr"
+    const userName = (session?.user as any)?.handle || session?.user?.name || session?.user?.email?.split('@')[0] || t('common.user')
     const initials = userName.slice(0, 2).toUpperCase()
     const gradients = [
         'from-sky-500 to-blue-600',
@@ -46,13 +48,13 @@ function UserCard() {
                 <p className="text-sm font-semibold text-zinc-100 truncate">{userName}</p>
                 <div className="flex items-center gap-1.5 mt-0.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                    <span className="text-[11px] text-zinc-400 font-medium">Aktif</span>
+                    <span className="text-[11px] text-zinc-400 font-medium">{isTr ? "Aktif" : "Active"}</span>
                 </div>
             </div>
 
             <button
                 onClick={() => signOut({ callbackUrl: "/" })}
-                title="Çıkış Yap"
+                title={t('sidebar.logout')}
                 className="p-1.5 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-red-500/10 transition-all duration-200 lg:opacity-0 lg:group-hover:opacity-100"
             >
                 <LogOut className="w-4 h-4" />
@@ -67,7 +69,8 @@ interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Sidebar({ className, onNavigate, layoutScope = "desktop" }: SidebarProps & { layoutScope?: string }) {
     const pathname = usePathname()
-    const { t } = useTranslation()
+    const { t, language } = useTranslation()
+    const isTr = language === "tr"
 
     const routes = [
         {
@@ -89,13 +92,13 @@ export function Sidebar({ className, onNavigate, layoutScope = "desktop" }: Side
             active: pathname === "/dashboard/library" || pathname.startsWith("/dashboard/modules"),
         },
         {
-            label: "Analiz",
+            label: isTr ? "Analiz" : "Analytics",
             icon: BarChart3,
             href: "/dashboard/analytics",
             active: pathname === "/dashboard/analytics",
         },
         {
-            label: "Sıralama",
+            label: isTr ? "Sıralama" : "Leaderboard",
             icon: Trophy,
             href: "/dashboard/leaderboard",
             active: pathname === "/dashboard/leaderboard",

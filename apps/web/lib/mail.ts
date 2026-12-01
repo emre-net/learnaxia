@@ -17,7 +17,7 @@ const getResend = () => {
 };
 
 export async function sendVerificationEmail(email: string, token: string) {
-  const domain = process.env.AUTH_URL || 'https://learnaxia.com';
+  const domain = process.env.NEXTAUTH_URL || process.env.AUTH_URL || 'https://learnaxia.com';
   const confirmLink = `${domain}/auth/verify?token=${token}`;
 
   console.log(`[Mail] Sending verification email to: ${email}`);
@@ -90,33 +90,33 @@ export async function sendContactEmail(name: string, email: string, message: str
   const safeReplyTo = email.replace(/[\r\n]+/g, "").trim();
   console.log(`[Mail] Forwarding contact message from ${email} (${safeSubjectName}) to ${adminEmail}`);
 
-  try {
-    const response = await getResend().emails.send({
-      from: process.env.MAIL_FROM || "Learnaxia Contact <no-reply@learnaxia.com>",
-      to: adminEmail,
-      reply_to: safeReplyTo,
-      subject: `Yeni İletişim Mesajı: ${safeSubjectName}`,
-      text: `Gönderen: ${name} (${email})\n\nMesaj:\n${message}`,
-      html: `
-        <div style="font-family: sans-serif; padding: 20px; line-height: 1.6; color: #111;">
-          <h2>Yeni İletişim Formu Mesajı</h2>
-          <p><strong>İsim:</strong> ${safeHtmlName}</p>
-          <p><strong>E-posta:</strong> ${safeHtmlEmail}</p>
-          <hr />
-          <p><strong>Mesaj:</strong></p>
-          <p style="white-space: pre-wrap;">${safeHtmlMessage}</p>
-        </div>
-      `,
-    });
-
-    if (response.error) {
-      console.error("[Mail] Resend Contact Error:", response.error);
-    }
-    return response;
-  } catch (error) {
-    console.error("[Mail] Failed to send contact email:", error);
-    return null;
+  if (!process.env.RESEND_API_KEY) {
+    throw new Error("E-posta servisi yapılandırılmamış.");
   }
+
+  const response = await getResend().emails.send({
+    from: process.env.MAIL_FROM || "Learnaxia Contact <no-reply@learnaxia.com>",
+    to: adminEmail,
+    reply_to: safeReplyTo,
+    subject: `Yeni İletişim Mesajı: ${safeSubjectName}`,
+    text: `Gönderen: ${name} (${email})\n\nMesaj:\n${message}`,
+    html: `
+      <div style="font-family: sans-serif; padding: 20px; line-height: 1.6; color: #111;">
+        <h2>Yeni İletişim Formu Mesajı</h2>
+        <p><strong>İsim:</strong> ${safeHtmlName}</p>
+        <p><strong>E-posta:</strong> ${safeHtmlEmail}</p>
+        <hr />
+        <p><strong>Mesaj:</strong></p>
+        <p style="white-space: pre-wrap;">${safeHtmlMessage}</p>
+      </div>
+    `,
+  });
+
+  if (response.error) {
+    console.error("[Mail] Resend Contact Error:", response.error);
+    throw new Error(response.error.message || "İletişim e-postası gönderilemedi.");
+  }
+  return response;
 }
 
 export async function sendPasswordResetEmail(

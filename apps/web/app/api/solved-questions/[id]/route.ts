@@ -19,7 +19,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         }
 
         const { id } = await params;
-        const solved = await prisma.solvedQuestion.findUnique({ where: { id } });
+        const solved = await prisma.solvedQuestion.findUnique({
+            where: { id },
+            include: { notes: { orderBy: { updatedAt: "desc" }, take: 1 } },
+        });
         if (!solved || solved.userId !== userId) {
             return NextResponse.json({ error: "Kayıt bulunamadı veya yetkisiz" }, { status: 404 });
         }
@@ -27,18 +30,31 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         const body = await req.json();
         const noteText = typeof body.note === "string" ? body.note.trim() : "";
         const noteTitle = typeof body.title === "string" && body.title.trim() ? body.title.trim() : "AI Çözüm Notu";
+        const requestedNoteId = typeof body.noteId === "string" ? body.noteId : undefined;
+        const existingNote = requestedNoteId
+            ? await prisma.note.findFirst({ where: { id: requestedNoteId, userId, solvedQuestionId: solved.id } })
+            : solved.notes[0];
 
         if (!noteText) {
+            if (existingNote) {
+                await NoteService.delete(userId, existingNote.id);
+                return NextResponse.json({ success: true, note: null, deleted: true });
+            }
             return NextResponse.json({ error: "Not içeriği boş olamaz" }, { status: 400 });
         }
 
-        const createdNote = await NoteService.create(userId, {
-            title: noteTitle,
-            content: noteText,
-            solvedQuestionId: solved.id,
-        });
+        const savedNote = existingNote
+            ? await NoteService.update(userId, existingNote.id, {
+                  title: noteTitle,
+                  content: noteText,
+              })
+            : await NoteService.create(userId, {
+                  title: noteTitle,
+                  content: noteText,
+                  solvedQuestionId: solved.id,
+              });
 
-        return NextResponse.json({ success: true, note: createdNote });
+        return NextResponse.json({ success: true, note: savedNote });
     } catch (error) {
         console.error("[SOLVED_QUESTION_PATCH]", error);
         return NextResponse.json({ error: "Not kaydedilemedi" }, { status: 500 });

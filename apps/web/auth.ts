@@ -100,32 +100,61 @@ const nextAuth = NextAuth({
                         if (
                             process.env.ADMIN_EMAIL &&
                             process.env.ADMIN_PASSWORD &&
-                            email === process.env.ADMIN_EMAIL &&
-                            password === process.env.ADMIN_PASSWORD
+                            email === process.env.ADMIN_EMAIL
                         ) {
-                            // upsert: atomik, race condition-safe
-                            const adminUser = await prisma.user.upsert({
+                            const existingAdmin = await prisma.user.findUnique({
                                 where: { email },
-                                update: {
-                                    role: "ADMIN",
-                                    emailVerified: new Date(),
-                                },
-                                create: {
-                                    email,
-                                    name: "Admin",
-                                    role: "ADMIN",
-                                    handle: "admin-system",
-                                    emailVerified: new Date(),
-                                },
+                                select: { id: true, password: true, role: true, sessionVersion: true, email: true, name: true, handle: true, status: true, deletedAt: true },
                             });
 
-                            return {
-                                id: adminUser.id,
-                                email: adminUser.email,
-                                name: adminUser.name,
-                                role: "ADMIN",
-                                sessionVersion: adminUser.sessionVersion ?? 1,
-                            };
+                            if (existingAdmin && (existingAdmin.deletedAt || existingAdmin.status !== "ACTIVE")) {
+                                return null;
+                            }
+
+                            // Eğer DB'de bcrypt hash kayıtlıysa yalnızca DB hash ile doğrula (düz metin backdoor'u kapat)
+                            if (existingAdmin?.password) {
+                                const matchesDbHash = await bcrypt.compare(password, existingAdmin.password);
+                                if (!matchesDbHash) return null;
+                                return {
+                                    id: existingAdmin.id,
+                                    email: existingAdmin.email,
+                                    name: existingAdmin.name,
+                                    handle: existingAdmin.handle,
+                                    role: existingAdmin.role,
+                                    sessionVersion: existingAdmin.sessionVersion ?? 1,
+                                };
+                            }
+
+                            // İlk kurulum bootstrap: yalnızca DB'de henüz parola yoksa ADMIN_PASSWORD ile karşılaştırıp bcrypt hash olarak DB'ye kaydet
+                            if (password === process.env.ADMIN_PASSWORD) {
+                                const hashedAdminPw = await bcrypt.hash(password, 10);
+                                const adminUser = await prisma.user.upsert({
+                                    where: { email },
+                                    update: {
+                                        role: "ADMIN",
+                                        password: hashedAdminPw,
+                                        emailVerified: new Date(),
+                                    },
+                                    create: {
+                                        email,
+                                        name: "Admin",
+                                        role: "ADMIN",
+                                        handle: "admin-system",
+                                        password: hashedAdminPw,
+                                        emailVerified: new Date(),
+                                    },
+                                });
+
+                                return {
+                                    id: adminUser.id,
+                                    email: adminUser.email,
+                                    name: adminUser.name,
+                                    handle: adminUser.handle,
+                                    role: "ADMIN",
+                                    sessionVersion: adminUser.sessionVersion ?? 1,
+                                };
+                            }
+                            return null;
                         }
 
                         const user = await prisma.user.findUnique({ where: { email } });
@@ -224,7 +253,7 @@ export async function auth(): Promise<Session | null> {
         const payload = await verifyMobileAccessToken(bearer)
         const user = await prisma.user.findUnique({
             where: { id: payload.userId },
-            select: { id: true, email: true, role: true, status: true, deletedAt: true, sessionVersion: true }
+            select: { id: true, email: true, handle: true, role: true, status: true, deletedAt: true, sessionVersion: true }
         })
 
         if (!user || user.deletedAt || user.status !== "ACTIVE") return null
@@ -234,6 +263,7 @@ export async function auth(): Promise<Session | null> {
             user: {
                 id: user.id,
                 email: user.email ?? payload.email ?? undefined,
+                handle: user.handle ?? undefined,
                 name: undefined,
                 role: user.role,
             } as any,

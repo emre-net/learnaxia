@@ -43,8 +43,8 @@ export function StudyTimer() {
     const seconds = (elapsedSeconds % 60).toString().padStart(2, '0');
 
     return (
-        <div className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 rounded-full text-slate-600 dark:text-slate-300 tabular-nums font-mono text-sm border border-slate-200 dark:border-slate-700 shadow-sm animate-in fade-in slide-in-from-top-2">
-            <Clock className="w-3.5 h-3.5 text-blue-500" />
+        <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[#121215] rounded-full text-zinc-300 tabular-nums font-mono text-sm border border-white/[0.08] shadow-sm animate-in fade-in slide-in-from-top-2">
+            <Clock className="w-3.5 h-3.5 text-sky-400" />
             <span>{minutes}:{seconds}</span>
         </div>
     );

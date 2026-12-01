@@ -32,7 +32,7 @@ export function QuizRenderer({ item }: { item: any }) {
     const rawQuestion = [actualC.question, actualC.Question, actualC.front, actualC.text, actualC.Text].find(
         (v) => v !== undefined && v !== null && String(v).trim() !== ""
     );
-    const rawAnswer = [actualC.answer, actualC.Answer, actualC.correct, actualC.Correct, actualC.back].find(
+    const rawAnswer = [actualC.answer, actualC.Answer, actualC.correctAnswer, actualC.correct, actualC.Correct, actualC.back].find(
         (v) => v !== undefined && v !== null && String(v).trim() !== ""
     );
     let questionText = rawQuestion !== undefined ? (typeof rawQuestion === "object" ? JSON.stringify(rawQuestion) : String(rawQuestion)) : "Soru metni bulunamadı";

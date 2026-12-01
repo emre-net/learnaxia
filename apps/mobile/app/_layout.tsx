@@ -2,8 +2,9 @@ import 'react-native-reanimated';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
+import * as Notifications from 'expo-notifications';
 import { DarkTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -23,7 +24,9 @@ export const unstable_settings = {
 
 function OfflineSyncObserver() {
   const { user } = useAuth();
+  const router = useRouter();
   const lastSyncRef = useRef(0);
+  const handledNotifIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -63,6 +66,34 @@ function OfflineSyncObserver() {
 
   useEffect(() => {
     if (!user?.id) return;
+
+    const navigateFromResponse = (response: Notifications.NotificationResponse | null | undefined) => {
+      const id = response?.notification?.request?.identifier;
+      if (id && handledNotifIdRef.current === id) return;
+      const route = response?.notification?.request?.content?.data?.route;
+      if (typeof route === 'string' && route.startsWith('/')) {
+        if (id) handledNotifIdRef.current = id;
+        router.push(route as any);
+      }
+    };
+
+    let sub: Notifications.EventSubscription | null = null;
+    try {
+      Notifications.getLastNotificationResponseAsync()
+        .then(navigateFromResponse)
+        .catch(() => {});
+      sub = Notifications.addNotificationResponseReceivedListener(navigateFromResponse);
+    } catch {
+      // Ignore in headless/test environments
+    }
+
+    return () => {
+      sub?.remove?.();
+    };
+  }, [user?.id, router]);
+
+  useEffect(() => {
+    if (!user?.id) return;
     const lang = user.language === 'en' ? 'en' : 'tr';
     api
       .get('/user/settings')
@@ -97,6 +128,7 @@ export default function RootLayout() {
                 <Stack.Screen name="index" options={{ headerShown: false }} />
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                 <Stack.Screen name="login" options={{ headerShown: false, animation: 'fade' }} />
+                <Stack.Screen name="auth/callback" options={{ headerShown: false, animation: 'fade' }} />
                 <Stack.Screen name="create" options={{ presentation: 'modal', animation: 'slide_from_bottom', title: 'Create' }} />
                 <Stack.Screen name="study/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="study/daily" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />

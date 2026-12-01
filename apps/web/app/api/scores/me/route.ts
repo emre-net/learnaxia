@@ -90,6 +90,7 @@ export async function GET(req: Request) {
                 thisMonth: {
                     key: monthTier.key,
                     label: monthTier.label,
+                    labelEn: monthTier.labelEn,
                     emoji: monthTier.emoji,
                     color: monthTier.color,
                     progress: getTierProgress(monthScore),
@@ -98,6 +99,7 @@ export async function GET(req: Request) {
                 allTime: {
                     key: allTimeTier.key,
                     label: allTimeTier.label,
+                    labelEn: allTimeTier.labelEn,
                     emoji: allTimeTier.emoji,
                     color: allTimeTier.color,
                     progress: getTierProgress(allTimeMomentum),
@@ -119,39 +121,6 @@ export async function GET(req: Request) {
         });
     } catch (error) {
         console.error("[GET /api/scores/me]", error);
-        const defaultTier = getTierForScore(0);
-        return NextResponse.json({
-            momentum: { thisMonth: 0, allTime: 0 },
-            tier: {
-                thisMonth: {
-                    key: defaultTier.key,
-                    label: defaultTier.label,
-                    emoji: defaultTier.emoji,
-                    color: defaultTier.color,
-                    progress: 0,
-                    pointsToNext: 100,
-                },
-                allTime: {
-                    key: defaultTier.key,
-                    label: defaultTier.label,
-                    emoji: defaultTier.emoji,
-                    color: defaultTier.color,
-                    progress: 0,
-                    pointsToNext: 100,
-                },
-            },
-            badges: [],
-            metrics: {
-                studyMinutes: 0,
-                cardsReviewed: 0,
-                accuracyRate: 0,
-                modulesCreated: 0,
-                journeyCompletions: 0,
-                activeDays: 0,
-                contentAdoption: 0,
-            },
-            period: new Date().toISOString().slice(0, 7),
-            calculatedAt: null,
-        });
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }

@@ -93,10 +93,26 @@ export function ModuleCard({ module, solvedCount = 0, viewMode = 'grid', showOwn
                 <Play className="h-6 w-6 fill-current" />
                 {solvedCount > 0 ? t('study.moduleActions.resumeStudy') : t('study.moduleActions.startStudy')}
             </Button>
-            <Button variant="outline" className="w-full h-14 justify-start text-lg gap-4 rounded-2xl border-2" onClick={() => router.push(`/dashboard/modules/${module.id}`)}>
-                <BookOpen className="h-6 w-6" />
+            <div className="grid grid-cols-2 gap-2.5">
+                <Button variant="outline" className="h-12 justify-start gap-2.5 rounded-xl border-zinc-800" onClick={() => router.push(`/study/${module.id}?mode=SM2`)}>
+                    <Clock className="h-4 w-4 text-sky-400" />
+                    SM-2 Tekrar
+                </Button>
+                <Button variant="outline" className="h-12 justify-start gap-2.5 rounded-xl border-zinc-800" onClick={() => router.push(`/study/${module.id}?mode=QUIZ`)}>
+                    <CheckSquare className="h-4 w-4 text-purple-400" />
+                    Quiz Modu
+                </Button>
+            </div>
+            <Button variant="outline" className="w-full h-12 justify-start text-base gap-4 rounded-2xl border-2" onClick={() => router.push(`/dashboard/modules/${module.id}`)}>
+                <BookOpen className="h-5 w-5" />
                 {t('study.moduleActions.review')}
             </Button>
+            {!isOwner && module.isForkable && (
+                <Button variant="ghost" className="w-full h-11 justify-start gap-3 rounded-xl text-zinc-400 hover:text-zinc-100" onClick={handleFork}>
+                    <Copy className="h-4 w-4" />
+                    Modülü Özelleştir (Forkla)
+                </Button>
+            )}
         </div>
     );
 

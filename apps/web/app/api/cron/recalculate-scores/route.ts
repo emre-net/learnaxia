@@ -23,8 +23,13 @@ async function handleRecalculate(req: Request) {
     }
 
     try {
-        const period = periodStart();
         const yesterday = new Date(Date.now() - 86_400_000);
+        const yesterdayPeriod = periodStart(yesterday);
+        const currentPeriod = periodStart();
+        const targetPeriods =
+            yesterdayPeriod.getTime() === currentPeriod.getTime()
+                ? [currentPeriod]
+                : [yesterdayPeriod, currentPeriod];
 
         // Dün aktif olan kullanıcılar (StudySessionLog veya LearningSession)
         const [sessionUsers, legacyUsers] = await Promise.all([
@@ -47,24 +52,26 @@ async function handleRecalculate(req: Request) {
             ]),
         ];
 
-        console.info(`[Cron] Recalculating scores for ${userIds.length} users...`);
+        console.info(`[Cron] Recalculating scores for ${userIds.length} users across ${targetPeriods.length} period(s)...`);
 
         // Batch: 50'şer kullanıcı
         const BATCH_SIZE = 50;
         let processed = 0;
         let failed = 0;
 
-        for (let i = 0; i < userIds.length; i += BATCH_SIZE) {
-            const batch = userIds.slice(i, i + BATCH_SIZE);
-            const results = await Promise.allSettled(
-                batch.map(userId => saveAndRecalculate(userId, period))
-            );
-            processed += results.filter(r => r.status === 'fulfilled').length;
-            failed    += results.filter(r => r.status === 'rejected').length;
+        for (const p of targetPeriods) {
+            for (let i = 0; i < userIds.length; i += BATCH_SIZE) {
+                const batch = userIds.slice(i, i + BATCH_SIZE);
+                const results = await Promise.allSettled(
+                    batch.map(userId => saveAndRecalculate(userId, p))
+                );
+                processed += results.filter(r => r.status === 'fulfilled').length;
+                failed    += results.filter(r => r.status === 'rejected').length;
 
-            // Batch'ler arası kısa bekleme (DB throttle koruması)
-            if (i + BATCH_SIZE < userIds.length) {
-                await new Promise(r => setTimeout(r, 200));
+                // Batch'ler arası kısa bekleme (DB throttle koruması)
+                if (i + BATCH_SIZE < userIds.length) {
+                    await new Promise(r => setTimeout(r, 200));
+                }
             }
         }
 
@@ -72,7 +79,7 @@ async function handleRecalculate(req: Request) {
 
         return NextResponse.json({
             ok: true,
-            period: period.toISOString().slice(0, 7),
+            period: yesterdayPeriod.toISOString().slice(0, 7),
             usersProcessed: processed,
             usersFailed: failed,
         });

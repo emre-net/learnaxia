@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { toast } from "@/components/ui/use-toast"
 import { sanitizeHtml } from "@/lib/sanitize-html"
 import { motion } from "framer-motion"
+import { useSettingsStore } from "@/stores/settings-store"
 
 // Needs to match the Prisma Schema output + our API
 interface PeekingQuestion {
@@ -41,9 +42,12 @@ interface LearningJourney {
 
 export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJourney }) {
     const router = useRouter()
+    const { language } = useSettingsStore()
     const scrollContainerRef = useRef<HTMLDivElement | null>(null)
+    const journeyRef = useRef<LearningJourney>(initialJourney)
 
     const [journey, setJourney] = useState<LearningJourney>(initialJourney)
+    journeyRef.current = journey
     const [generationError, setGenerationError] = useState<string | null>(null)
     const [isCompleting, setIsCompleting] = useState(false)
 
@@ -53,21 +57,28 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
 
     useEffect(() => {
         if (typeof window !== "undefined") {
+            const dbIdx = typeof (initialJourney as any).lastSlideIndex === "number" ? (initialJourney as any).lastSlideIndex : 0;
             const saved = localStorage.getItem(`journey_progress_${initialJourney.id}`);
-            const parsed = saved ? parseInt(saved, 10) : 0;
+            const parsed = saved ? parseInt(saved, 10) : dbIdx;
             const maxIdx = Math.max(0, (initialJourney.slides?.length || 1) - 1);
-            const clamped = Number.isFinite(parsed) ? Math.min(Math.max(0, parsed), maxIdx) : 0;
+            const rawTarget = Number.isFinite(parsed) ? Math.max(parsed, dbIdx) : dbIdx;
+            const clamped = Math.min(Math.max(0, rawTarget), maxIdx);
             setCurrentSlideIndex(clamped);
             setHasHydratedIndex(true);
         }
-    }, [initialJourney.id, initialJourney.slides?.length]);
+    }, [initialJourney.id, initialJourney.slides?.length, (initialJourney as any).lastSlideIndex]);
 
-    // Save progress whenever index changes (only after initial hydration)
+    // Save progress locally + sync to DB whenever index changes (only after initial hydration)
     useEffect(() => {
         if (!hasHydratedIndex) return;
         if (typeof window !== "undefined") {
             localStorage.setItem(`journey_progress_${journey.id}`, currentSlideIndex.toString());
         }
+        fetch(`/api/mobile/journeys/${journey.id}/progress`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ slideIndex: currentSlideIndex }),
+        }).catch(() => {});
     }, [hasHydratedIndex, currentSlideIndex, journey.id]);
 
     // Quiz States
@@ -88,10 +99,11 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
         let isRequestPending = false;
 
         const generateNextSlide = async () => {
+            const currentJourney = journeyRef.current;
             if (isRequestPending || !isMounted || generationError) return;
 
-            const expectedSlidesCount = Array.isArray(journey.syllabus) ? journey.syllabus.length : 0;
-            const currentSlides = journey.slides || [];
+            const expectedSlidesCount = Array.isArray(currentJourney.syllabus) ? currentJourney.syllabus.length : 0;
+            const currentSlides = currentJourney.slides || [];
 
             // Eğer hepsi üretilmişse tamamla
             if (currentSlides.length >= expectedSlidesCount) {
@@ -100,7 +112,7 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
                         await fetch('/api/ai/learning-path/complete', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ journeyId: journey.id })
+                            body: JSON.stringify({ journeyId: currentJourney.id })
                         });
 
                         if (isMounted) {
@@ -115,7 +127,7 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
 
             // Üretilecek sıradaki slayt
             const nextItemIndex = currentSlides.length;
-            const nextSyllabusItem = journey.syllabus[nextItemIndex];
+            const nextSyllabusItem = currentJourney.syllabus[nextItemIndex];
 
             if (!nextSyllabusItem) return;
 
@@ -127,16 +139,16 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        journeyId: journey.id,
-                        topic: journey.topic || journey.title, // DB'de topic de var, title da var.
-                        depth: (journey as any).depth || "standard",
-                        language: "tr", // Şimdilik varsayılan destek
+                        journeyId: currentJourney.id,
+                        topic: currentJourney.topic || currentJourney.title,
+                        depth: (currentJourney as any).depth || "standard",
+                        language: language || "tr",
                         item: nextSyllabusItem
                     })
                 });
 
                 if (res.ok) {
-                    const statusRes = await fetch(`/api/ai/learning-path/${journey.id}/status`);
+                    const statusRes = await fetch(`/api/ai/learning-path/${currentJourney.id}/status`);
                     if (statusRes.ok) {
                         const statusData = await statusRes.json();
                         if (isMounted && statusData.journey) {
@@ -169,7 +181,7 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
         generateNextSlide();
 
         return () => { isMounted = false; };
-    }, [isGenerating, generationError, journey.id, journey.slides?.length, journey]);
+    }, [isGenerating, generationError, journey.id, journey.slides?.length, language]);
 
     const handleOptionSelect = (option: string) => {
         if (!currentSlide || !currentSlide.peekingQuestion) return;
@@ -310,8 +322,10 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
                         />
                     </div>
 
-                    {/* Quiz Section Trigger Button */}
-                    {currentSlide.peekingQuestion && (
+                    {/* Quiz Section Trigger Button or Direct Advance Fallback */}
+                    {currentSlide.peekingQuestion &&
+                     Array.isArray(currentSlide.peekingQuestion.options) &&
+                     currentSlide.peekingQuestion.options.length > 0 ? (
                         <div className="pt-4 flex justify-center pb-20">
                             {!showQuiz ? (
                                 <div className="text-center animate-in fade-in slide-in-from-bottom-8 duration-700 delay-300">
@@ -320,8 +334,7 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
                                         className="bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 rounded-full px-10 py-8 text-lg font-semibold shadow-2xl shadow-indigo-500/20 group hover:scale-105 transition-all duration-300"
                                         onClick={() => {
                                             setShowQuiz(true);
-                                            // Scroll slightly to reveal quiz
-                                            setTimeout(() => window.scrollBy({ top: 400, behavior: 'smooth' }), 100);
+                                            setTimeout(() => scrollContainerRef.current?.scrollBy({ top: 400, behavior: 'smooth' }), 100);
                                         }}
                                     >
                                         Anladım, Kendimi Test Et
@@ -424,6 +437,21 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
                                     </CardContent>
                                 </Card>
                             )}
+                        </div>
+                    ) : (
+                        <div className="pt-4 flex flex-col items-center pb-20 gap-4">
+                            <Button
+                                size="lg"
+                                className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-xl shadow-indigo-500/20 px-8 py-6 text-lg rounded-full"
+                                onClick={handleNextSlide}
+                                disabled={isCompleting || (isGenerating && currentSlideIndex >= journey.slides.length - 1)}
+                            >
+                                {currentSlideIndex < totalExpectedSlides - 1 ? (
+                                    <>{isGenerating && currentSlideIndex >= journey.slides.length - 1 ? "Sıradaki Adım Üretiliyor..." : "Sıradaki Uzmanlık Adımı"} <ArrowRight className="ml-2 h-6 w-6" /></>
+                                ) : (
+                                    <>Macerayı Başarıyla Tamamla <CheckCircle2 className="ml-2 h-6 w-6" /></>
+                                )}
+                            </Button>
                         </div>
                     )}
                 </motion.div>

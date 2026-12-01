@@ -97,6 +97,28 @@ export function getPointsToNextTier(score: number): number | null {
 }
 
 /**
+ * Verilen tier veya tier key değerine göre yerelleştirilmiş tier adı döner
+ */
+export function getTierLabel(
+    tierOrKey: string | { key?: string; label?: string; labelEn?: string } | null | undefined,
+    language: 'tr' | 'en' = 'tr'
+): string {
+    if (!tierOrKey) return language === 'en' ? 'Bronze' : 'Bronz';
+    if (typeof tierOrKey === 'string') {
+        const matched = TIERS.find((item) => item.key === tierOrKey.toLowerCase());
+        if (matched) return language === 'en' ? matched.labelEn : matched.label;
+        return tierOrKey;
+    }
+    const matched = tierOrKey.key
+        ? TIERS.find((item) => item.key === tierOrKey.key?.toLowerCase())
+        : undefined;
+    if (language === 'en') {
+        return tierOrKey.labelEn || matched?.labelEn || tierOrKey.label || 'Bronze';
+    }
+    return tierOrKey.label || matched?.label || 'Bronz';
+}
+
+/**
  * Tier içindeki ilerleme yüzdesi (0–100)
  */
 export function getTierProgress(score: number): number {

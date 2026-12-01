@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,11 +19,13 @@ import {
     Lock, Sparkles, Search as SearchIcon
 } from "lucide-react";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { getModuleTypeLabel } from "@/components/shared/type-icon";
 import { CATEGORIES } from "@/lib/constants/categories";
 import Link from "next/link";
 
 export default function NewCollectionPage() {
     const router = useRouter();
+    const queryClient = useQueryClient();
     const { toast } = useToast();
     const [step, setStep] = useState(1);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -143,11 +145,12 @@ export default function NewCollectionPage() {
                 throw new Error(errorData.error || 'Koleksiyon oluşturulamadı');
             }
 
+            await queryClient.invalidateQueries({ queryKey: ["library-collections"] });
             toast({
                 title: "Başarılı",
                 description: "Koleksiyon başarıyla oluşturuldu!"
             });
-            router.push(`/dashboard/library`);
+            router.push(`/dashboard/library?tab=collections`);
             router.refresh();
         } catch (error: any) {
             console.error(error);
@@ -396,7 +399,7 @@ export default function NewCollectionPage() {
                                                     <h4 className="font-bold truncate text-base">{item.title}</h4>
                                                     <div className="flex items-center gap-3 text-xs text-muted-foreground font-medium">
                                                         <span className="flex items-center gap-1">
-                                                            <BookOpen className="h-3 w-3" /> {item.type}
+                                                            <BookOpen className="h-3 w-3" /> {getModuleTypeLabel(item.type)}
                                                         </span>
                                                         <span>•</span>
                                                         <span>{item.category || "Genel"}</span>

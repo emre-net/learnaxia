@@ -134,6 +134,17 @@ export default function CreateScreen() {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
         try {
+            const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+            if (!perm.granted) {
+                Alert.alert(
+                    language === 'en' ? 'Permission Required' : 'Galeri İzni Gerekli',
+                    language === 'en'
+                        ? 'Please grant photo library access to pick a question image.'
+                        : 'Soruyu seçebilmek için fotoğraf galerisine izin vermelisiniz.'
+                );
+                return;
+            }
+
             const result = await ImagePicker.launchImageLibraryAsync({
                 mediaTypes: ['images'],
                 allowsEditing: true,
@@ -142,18 +153,21 @@ export default function CreateScreen() {
             });
 
             if (!result.canceled && result.assets[0]) {
-                setLoadingText('Görüntü analiz ediliyor...');
+                setLoadingText(language === 'en' ? 'Analyzing image...' : 'Görüntü analiz ediliyor...');
                 setIsGenerating(true);
                 const asset = result.assets[0];
+                const mimeType = asset.mimeType || 'image/jpeg';
+                const ext = mimeType.includes('png') ? 'png' : mimeType.includes('webp') ? 'webp' : 'jpg';
+                const fileName = asset.fileName || `gallery.${ext}`;
                 const formData = new FormData();
                 // @ts-ignore
                 formData.append('file', {
                     uri: asset.uri,
-                    type: 'image/jpeg',
-                    name: 'gallery.jpg',
+                    type: mimeType,
+                    name: fileName,
                 });
                 if (asset.base64 && asset.base64.length <= 240_000) {
-                    formData.append('thumbnail', `data:image/jpeg;base64,${asset.base64}`);
+                    formData.append('thumbnail', `data:${mimeType};base64,${asset.base64}`);
                 }
 
                 const response = await api.post('/mobile/ai/solve-photo', formData, {

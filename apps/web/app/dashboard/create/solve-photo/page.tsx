@@ -9,6 +9,7 @@ import { Camera, Save, ArrowLeft, CheckCircle2, AlertCircle } from "lucide-react
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { useToast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/lib/i18n/i18n";
+import { parseNoteContent } from "@learnaxia/shared";
 import { RichMathText } from "@/components/shared/rich-math-text";
 import { TokenWalletCard } from "@/components/tokens/token-wallet-card";
 
@@ -68,7 +69,7 @@ function SolvePhotoContent() {
                         setPreview(found.imageUrl);
                     }
                     if (Array.isArray(found.notes) && found.notes[0]?.content) {
-                        setNote(found.notes[0].content);
+                        setNote(parseNoteContent(found.notes[0].content).plainText);
                     }
                 }
             })
@@ -128,7 +129,10 @@ function SolvePhotoContent() {
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ note, title: "AI Çözüm Notu" }),
                 });
-                if (!res.ok) throw new Error("Not kaydedilemedi");
+                if (!res.ok) {
+                    const errBody = await res.json().catch(() => ({}));
+                    throw new Error(errBody.error || "Not kaydedilemedi");
+                }
             } else {
                 const safeImage = preview && preview.startsWith("data:image/") ? preview : "";
                 const res = await fetch("/api/solved-questions", {
@@ -141,7 +145,10 @@ function SolvePhotoContent() {
                         note
                     }),
                 });
-                if (!res.ok) throw new Error("Kaydedilemedi");
+                if (!res.ok) {
+                    const errBody = await res.json().catch(() => ({}));
+                    throw new Error(errBody.error || "Kaydedilemedi");
+                }
             }
 
             toast({
@@ -150,11 +157,11 @@ function SolvePhotoContent() {
             });
 
             router.push("/dashboard/library?tab=ai-solutions");
-        } catch {
+        } catch (err) {
             toast({
                 variant: "destructive",
                 title: t("common.error"),
-                description: t("solvePhoto.errors.generic"),
+                description: err instanceof Error ? err.message : t("solvePhoto.errors.generic"),
             });
         } finally {
             setIsSaving(false);

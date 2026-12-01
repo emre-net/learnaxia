@@ -329,7 +329,8 @@ const en = {
             newTitle: "Create New Collection",
             description: "Group your modules into a sequential learning path.",
             publicDescription: "Other users can see and customize your collection.",
-            privateDescription: "Only you and people you share the link with can see the collection."
+            privateDescription: "Only you and people you share the link with can see the collection.",
+            note: "Notebook"
         },
         aiConfig: "Content Configuration",
         aiDescription: "Tell us what you want to learn, and the system will generate the content.",
@@ -948,7 +949,8 @@ const tr = {
             newTitle: "Koleksiyon Atölyesi",
             description: "Modüllerinizi sıralı bir öğrenme yolunda gruplayın.",
             publicDescription: "Diğer kullanıcılar koleksiyonunuzu görebilir ve özelleştirebilir.",
-            privateDescription: "Koleksiyonu sadece siz ve linki paylaştığınız kişiler görebilir."
+            privateDescription: "Koleksiyonu sadece siz ve linki paylaştığınız kişiler görebilir.",
+            note: "Not Defteri"
         },
         aiConfig: "İçerik Yapılandırması",
         aiDescription: "Ne öğrenmek istediğinizi söyleyin, eğitim içeriğini sistem oluştursun.",

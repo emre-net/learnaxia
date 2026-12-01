@@ -1,17 +1,19 @@
 
 "use client";
 
-import { FileText, BookOpen, PenTool } from "lucide-react";
+import { FileText, BookOpen, PenTool, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useInView } from "react-intersection-observer";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { parseNoteContent } from "@learnaxia/shared";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/components/ui/use-toast";
 
 interface NotesTabProps {
     viewMode: 'grid' | 'list';
@@ -25,6 +27,29 @@ export function NotesTab({
     dictionary
 }: NotesTabProps) {
     const { ref, inView } = useInView();
+    const queryClient = useQueryClient();
+    const { toast } = useToast();
+    const [deletingId, setDeletingId] = useState<string | null>(null);
+
+    const handleDelete = async (e: React.MouseEvent, id: string) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!confirm("Bu notu kalıcı olarak silmek istediğinize emin misiniz?")) return;
+        setDeletingId(id);
+        try {
+            const res = await fetch(`/api/notes/${id}`, { method: "DELETE" });
+            if (!res.ok) throw new Error();
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["library-notes"] }),
+                queryClient.invalidateQueries({ queryKey: ["notes"] }),
+            ]);
+            toast({ title: dictionary.common?.success || "Silindi", description: "Not kalıcı olarak silindi." });
+        } catch {
+            toast({ title: dictionary.common?.error || "Hata", description: "Not silinemedi.", variant: "destructive" });
+        } finally {
+            setDeletingId(null);
+        }
+    };
 
     const { data, isLoading, isFetchingNextPage, fetchNextPage, hasNextPage } = useInfiniteQuery({
         queryKey: ['library-notes'],
@@ -120,9 +145,21 @@ export function NotesTab({
                                                 </Badge>
                                             )}
                                         </div>
-                                        <span className="text-[10px] text-zinc-500">
-                                            {new Date(note.updatedAt).toLocaleDateString('tr-TR')}
-                                        </span>
+                                        <div className="flex items-center gap-1.5">
+                                            <span className="text-[10px] text-zinc-500">
+                                                {new Date(note.updatedAt).toLocaleDateString('tr-TR')}
+                                            </span>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-7 w-7 text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10"
+                                                onClick={(e) => handleDelete(e, note.id)}
+                                                disabled={deletingId === note.id}
+                                                aria-label="Notu sil"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </Button>
+                                        </div>
                                     </div>
                                     <CardTitle className="text-sm mt-2 text-zinc-100 group-hover:text-sky-400 transition-colors line-clamp-1">
                                         {note.title || dictionary.library.notes.untitledNote}

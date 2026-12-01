@@ -139,13 +139,29 @@ export default function NoteEditorScreen() {
             };
 
             try {
-                await api.patch(`/mobile/notes/${id}`, {
-                    title: newTitle || 'İsimsiz Not',
-                    content: serializedContent,
-                    visibility: newVisibility,
-                });
-
-                await OfflineStorageService.cacheSingleNote(cachedPayload);
+                if (id.startsWith('local_note_')) {
+                    const createdRes = await api.post('/mobile/notes', {
+                        title: newTitle || 'İsimsiz Not',
+                        content: serializedContent,
+                        visibility: newVisibility,
+                    });
+                    if (createdRes.data?.id) {
+                        await OfflineStorageService.removeCachedNote(id);
+                        await OfflineStorageService.removeNoteFromSyncQueue(id);
+                        await OfflineStorageService.cacheSingleNote({
+                            ...cachedPayload,
+                            id: createdRes.data.id,
+                        });
+                    }
+                } else {
+                    await api.patch(`/mobile/notes/${id}`, {
+                        title: newTitle || 'İsimsiz Not',
+                        content: serializedContent,
+                        visibility: newVisibility,
+                    });
+                    await OfflineStorageService.removeNoteFromSyncQueue(id);
+                    await OfflineStorageService.cacheSingleNote(cachedPayload);
+                }
 
                 if (isMountedRef.current) {
                     setIsOffline(false);
@@ -156,6 +172,12 @@ export default function NoteEditorScreen() {
                 }
             } catch {
                 await OfflineStorageService.cacheSingleNote(cachedPayload);
+                await OfflineStorageService.queueNoteUpsert({
+                    ...(id.startsWith('local_note_') ? { tempId: id } : { noteId: id }),
+                    title: newTitle || 'İsimsiz Not',
+                    content: serializedContent,
+                    visibility: newVisibility,
+                });
                 if (isMountedRef.current) {
                     setIsOffline(true);
                     setSavedIndicator('Cihazda Kaydedildi');
@@ -243,9 +265,12 @@ export default function NoteEditorScreen() {
                     style: 'destructive',
                     onPress: async () => {
                         try {
-                            await api.delete(`/mobile/notes/${id}`);
                             pendingSaveRef.current = null;
                             if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+                            await OfflineStorageService.removeNoteFromSyncQueue(id);
+                            if (!id.startsWith('local_note_')) {
+                                await api.delete(`/mobile/notes/${id}`);
+                            }
                             await OfflineStorageService.removeCachedNote(id);
                             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                             router.back();

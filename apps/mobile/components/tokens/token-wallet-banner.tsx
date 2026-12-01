@@ -37,6 +37,8 @@ export function TokenWalletBanner({ variant = 'compact' }: TokenWalletBannerProp
     const bonus = wallet?.bonusTokens ?? 0;
     const adsRemaining = wallet?.dailyAdsRemaining ?? TOKEN_CONFIG.MAX_DAILY_REWARDED_ADS;
 
+    const isTr = language === 'tr';
+
     if (variant === 'compact') {
         return (
             <View style={styles.compactBox}>
@@ -46,10 +48,10 @@ export function TokenWalletBanner({ variant = 'compact' }: TokenWalletBannerProp
                     </View>
                     <View style={{ flex: 1 }}>
                         <Text style={styles.compactTitle}>
-                            {loading ? 'Jeton yükleniyor...' : `${total} AI Jetonu`}
+                            {loading ? (isTr ? 'Jeton yükleniyor...' : 'Loading tokens...') : (isTr ? `${total} AI Jetonu` : `${total} AI Tokens`)}
                         </Text>
                         <Text style={styles.compactSub}>
-                            Günlük {dailyRemaining}/{dailyLimit} + {bonus} bonus
+                            {isTr ? `Günlük ${dailyRemaining}/${dailyLimit} + ${bonus} bonus` : `Daily ${dailyRemaining}/${dailyLimit} + ${bonus} bonus`}
                         </Text>
                     </View>
                 </View>
@@ -65,7 +67,7 @@ export function TokenWalletBanner({ variant = 'compact' }: TokenWalletBannerProp
                     ) : (
                         <>
                             <Ionicons name="play-circle" size={15} color="#09090B" />
-                            <Text style={styles.adBtnText}>+{TOKEN_CONFIG.REWARDED_AD_BONUS} Jeton</Text>
+                            <Text style={styles.adBtnText}>+{TOKEN_CONFIG.REWARDED_AD_BONUS} {isTr ? 'Jeton' : 'Tokens'}</Text>
                         </>
                     )}
                 </TouchableOpacity>
@@ -81,8 +83,10 @@ export function TokenWalletBanner({ variant = 'compact' }: TokenWalletBannerProp
                         <Ionicons name="flash" size={18} color="#38BDF8" />
                     </View>
                     <View>
-                        <Text style={styles.cardTitle}>AI Jeton Cüzdanı</Text>
-                        <Text style={styles.cardSub}>Elle oluşturma, tekrar ve notlar sınırsızdır</Text>
+                        <Text style={styles.cardTitle}>{isTr ? 'AI Jeton Cüzdanı' : 'AI Token Wallet'}</Text>
+                        <Text style={styles.cardSub}>
+                            {isTr ? 'Elle oluşturma, tekrar ve notlar sınırsızdır' : 'Manual study, notes, and reviews are unlimited'}
+                        </Text>
                     </View>
                 </View>
                 <View style={styles.headerRight}>
@@ -92,7 +96,7 @@ export function TokenWalletBanner({ variant = 'compact' }: TokenWalletBannerProp
                         activeOpacity={0.75}
                     >
                         <Ionicons name="time-outline" size={14} color="#A1A1AA" />
-                        <Text style={styles.historyBtnText}>Hareketler</Text>
+                        <Text style={styles.historyBtnText}>{isTr ? 'Hareketler' : 'History'}</Text>
                     </TouchableOpacity>
                     <Text style={styles.bigTotal}>{loading ? '—' : total}</Text>
                 </View>
@@ -100,15 +104,15 @@ export function TokenWalletBanner({ variant = 'compact' }: TokenWalletBannerProp
 
             <View style={styles.splitRow}>
                 <View style={styles.splitCell}>
-                    <Text style={styles.splitLabel}>GÜNLÜK ÜCRETSİZ</Text>
+                    <Text style={styles.splitLabel}>{isTr ? 'Günlük Ücretsiz' : 'Daily Free'}</Text>
                     <Text style={styles.splitValue}>{dailyRemaining} / {dailyLimit}</Text>
                 </View>
                 <View style={styles.splitCell}>
-                    <Text style={styles.splitLabel}>BONUS JETON</Text>
+                    <Text style={styles.splitLabel}>{isTr ? 'Bonus Jeton' : 'Bonus Tokens'}</Text>
                     <Text style={[styles.splitValue, { color: '#34D399' }]}>+{bonus}</Text>
                 </View>
                 <View style={styles.splitCell}>
-                    <Text style={styles.splitLabel}>KALAN REKLAM</Text>
+                    <Text style={styles.splitLabel}>{isTr ? 'Kalan Reklam' : 'Ads Remaining'}</Text>
                     <Text style={styles.splitValue}>{adsRemaining} / {wallet?.maxDailyAds ?? TOKEN_CONFIG.MAX_DAILY_REWARDED_ADS}</Text>
                 </View>
             </View>
@@ -126,8 +130,10 @@ export function TokenWalletBanner({ variant = 'compact' }: TokenWalletBannerProp
                         <Ionicons name="play-circle" size={18} color="#09090B" />
                         <Text style={styles.fullAdBtnText}>
                             {adsRemaining > 0
-                                ? `Kısa Reklam İzle (+${TOKEN_CONFIG.REWARDED_AD_BONUS} Bonus Jeton)`
-                                : 'Bugünkü Reklam Ödülü Sınırı Doldu'}
+                                ? (isTr
+                                    ? `Kısa Reklam İzle (+${TOKEN_CONFIG.REWARDED_AD_BONUS} Bonus Jeton)`
+                                    : `Watch Short Ad (+${TOKEN_CONFIG.REWARDED_AD_BONUS} Bonus Tokens)`)
+                                : (isTr ? 'Bugünkü Reklam Ödülü Sınırı Doldu' : 'Daily Ad Reward Limit Reached')}
                         </Text>
                     </>
                 )}
@@ -142,7 +148,7 @@ export function TokenWalletBanner({ variant = 'compact' }: TokenWalletBannerProp
                 <View style={styles.modalOverlay}>
                     <Animated.View entering={FadeInDown.duration(220)} style={styles.modalSheet}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>Jeton Hareketleri</Text>
+                            <Text style={styles.modalTitle}>{isTr ? 'Jeton Hareketleri' : 'Token History'}</Text>
                             <TouchableOpacity
                                 style={styles.modalCloseBtn}
                                 onPress={() => setHistoryModalVisible(false)}
@@ -157,7 +163,9 @@ export function TokenWalletBanner({ variant = 'compact' }: TokenWalletBannerProp
                             </View>
                         ) : history.length === 0 ? (
                             <View style={styles.modalState}>
-                                <Text style={styles.emptyHistoryText}>Henüz jeton hareketi kaydı yok.</Text>
+                                <Text style={styles.emptyHistoryText}>
+                                    {isTr ? 'Henüz jeton hareketi kaydı yok.' : 'No token transactions recorded yet.'}
+                                </Text>
                             </View>
                         ) : (
                             <FlatList
@@ -171,7 +179,7 @@ export function TokenWalletBanner({ variant = 'compact' }: TokenWalletBannerProp
                                                 {getTokenTransactionLabel(item.source, item.action, language)}
                                             </Text>
                                             <Text style={styles.txSub}>
-                                                {new Date(item.createdAt).toLocaleString(language === 'tr' ? 'tr-TR' : 'en-US')} • Bakiye: {item.balanceAfter}
+                                                {new Date(item.createdAt).toLocaleString(language === 'tr' ? 'tr-TR' : 'en-US')} • {isTr ? 'Bakiye:' : 'Balance:'} {item.balanceAfter}
                                             </Text>
                                         </View>
                                         <Text style={[styles.txAmount, { color: item.amount >= 0 ? '#34D399' : '#E4E4E7' }]}>

@@ -24,7 +24,7 @@ function isAuthorized(req: Request, session: any): boolean {
     const allowedSecrets = [
         process.env.AUTH_SECRET,
         process.env.SYNC_SECRET,
-        process.env.ADMIN_PASSWORD
+        process.env.CRON_SECRET,
     ].filter(Boolean);
 
     if (secretHeader && allowedSecrets.includes(secretHeader)) {

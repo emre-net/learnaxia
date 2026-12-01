@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { sendPasswordResetEmail } from '@/lib/mail';
 import { randomBytes } from 'crypto';
 import { z } from 'zod';
@@ -17,8 +17,7 @@ const Schema = z.object({
 export async function POST(req: Request) {
     try {
         // IP rate limit — dakikada 3 istek
-        const forwarded = req.headers.get('x-forwarded-for');
-        const ip = forwarded?.split(',')[0] ?? 'unknown';
+        const ip = getClientIp(req);
         const limited = await checkRateLimit({
             key: `forgot_password:${ip}`,
             limit: 3,
@@ -46,7 +45,8 @@ export async function POST(req: Request) {
         });
 
         // Kullanıcı yoksa veya aktif değilse generic 200 dön (enumeration attack'ı önler)
-        if (!user || user.deletedAt || user.status !== 'ACTIVE' || !user.password || !user.email) {
+        // OAuth ile kayıt olmuş kullanıcılar da şifre belirleyebilmelidir (web ile eşitlik)
+        if (!user || user.deletedAt || user.status !== 'ACTIVE' || !user.email) {
             return NextResponse.json({ ok: true });
         }
 

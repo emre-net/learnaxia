@@ -36,13 +36,13 @@ export class ErrorBoundary extends Component<Props, State> {
     public render() {
         if (this.state.hasError) {
             return this.props.fallback || (
-                <div className="min-h-[400px] flex flex-col items-center justify-center p-8 text-center bg-zinc-50 dark:bg-zinc-900/30 rounded-[2.5rem] border-2 border-dashed border-zinc-200 dark:border-zinc-800">
-                    <div className="h-20 w-20 rounded-full bg-rose-50 dark:bg-rose-900/20 flex items-center justify-center mb-6">
-                        <AlertCircle className="h-10 w-10 text-rose-600 dark:text-rose-400" />
+                <div className="min-h-[400px] flex flex-col items-center justify-center p-8 text-center bg-[#121215] rounded-[2.5rem] border-2 border-dashed border-zinc-800">
+                    <div className="h-20 w-20 rounded-full bg-rose-500/10 flex items-center justify-center mb-6">
+                        <AlertCircle className="h-10 w-10 text-rose-400" />
                     </div>
-                    <h2 className="text-2xl font-black text-zinc-900 dark:text-white mb-2">Eyvah, bir şeyler ters gitti!</h2>
-                    <p className="text-zinc-500 dark:text-zinc-400 max-w-md mb-8 font-medium">
-                        Beklenmedik bir hata ile karşılaştık. Merak etmeyin, mühendislerimiz konu hakkında bilgilendirildi.
+                    <h2 className="text-2xl font-black text-zinc-100 mb-2">Eyvah, bir şeyler ters gitti!</h2>
+                    <p className="text-zinc-400 max-w-md mb-8 font-medium">
+                        Beklenmedik bir hata ile karşılaştık. Merak etmeyin, teknik ekip konu hakkında bilgilendirildi.
                     </p>
                     <div className="flex flex-col sm:flex-row items-center gap-3">
                         <Button
@@ -52,7 +52,7 @@ export class ErrorBoundary extends Component<Props, State> {
                                     window.location.reload();
                                 }
                             }}
-                            className="rounded-2xl h-12 px-8 font-black bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-100 transition-all active:scale-95"
+                            className="rounded-2xl h-12 px-8 font-black bg-zinc-100 text-zinc-900 hover:bg-zinc-200 transition-all active:scale-95"
                         >
                             <RotateCcw className="mr-2 h-4 w-4" /> Tekrar Dene
                         </Button>
@@ -63,7 +63,7 @@ export class ErrorBoundary extends Component<Props, State> {
                                     window.location.href = "/dashboard";
                                 }
                             }}
-                            className="rounded-2xl h-12 px-6 font-bold border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all"
+                            className="rounded-2xl h-12 px-6 font-bold border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition-all"
                         >
                             Ana Sayfaya Dön
                         </Button>

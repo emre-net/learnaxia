@@ -78,11 +78,18 @@ export default function StudyScreen() {
     const [totalAnswered, setTotalAnswered] = useState(0);
     const [bookmarkedItems, setBookmarkedItems] = useState<Set<string>>(new Set());
     const [isOffline, setIsOffline] = useState(false);
+    const [emptyQueueReason, setEmptyQueueReason] = useState<'NONE' | 'SM2' | 'WRONG_ONLY'>('NONE');
     const [reloadTrigger, setReloadTrigger] = useState(0);
     const [navDirection, setNavDirection] = useState<1 | -1>(1);
     const totalAnsweredRef = useRef(0);
     const correctCountRef = useRef(0);
     const gradingLockRef = useRef(false);
+    const elapsedSecondsRef = useRef(0);
+    const answeredItemIdsRef = useRef<Set<string>>(new Set());
+
+    useEffect(() => {
+        elapsedSecondsRef.current = elapsedSeconds;
+    }, [elapsedSeconds]);
 
     useEffect(() => {
         if (loading || sessionComplete || !showTimer) return;
@@ -95,9 +102,11 @@ export default function StudyScreen() {
     useEffect(() => {
         const initStudy = async () => {
             setLoading(true);
+            setEmptyQueueReason('NONE');
             totalAnsweredRef.current = 0;
             correctCountRef.current = 0;
             gradingLockRef.current = false;
+            answeredItemIdsRef.current = new Set();
             try {
                 OfflineStorageService.processSyncQueue(api).catch(() => {});
 
@@ -111,10 +120,16 @@ export default function StudyScreen() {
                     mode: requestedMode,
                 });
 
-                const items: StudyItem[] =
-                    Array.isArray(sessionRes.data?.items) && sessionRes.data.items.length > 0
-                        ? sessionRes.data.items
-                        : mod.items;
+                const hasServerItemsArray = Array.isArray(sessionRes.data?.items);
+                let items: StudyItem[];
+                if (hasServerItemsArray) {
+                    items = sessionRes.data.items;
+                    if (items.length === 0 && (requestedMode === 'SM2' || requestedMode === 'WRONG_ONLY')) {
+                        setEmptyQueueReason(requestedMode);
+                    }
+                } else {
+                    items = mod.items || [];
+                }
 
                 setStudyModule({ title: mod.title, items });
                 setIsOffline(false);
@@ -153,6 +168,17 @@ export default function StudyScreen() {
     const logItemAnswer = useCallback(
         (quality: number) => {
             const isCorrect = quality >= 3;
+            const currentCard = studyModule?.items?.[currentIndex];
+            const cardId = currentCard?.id;
+
+            // Guard against double-scoring if user navigates back with prevCard and re-grades the same item
+            if (cardId && answeredItemIdsRef.current.has(cardId)) {
+                return isCorrect;
+            }
+            if (cardId) {
+                answeredItemIdsRef.current.add(cardId);
+            }
+
             totalAnsweredRef.current += 1;
             setTotalAnswered(totalAnsweredRef.current);
             if (isCorrect) {
@@ -160,8 +186,8 @@ export default function StudyScreen() {
                 setCorrectCount(correctCountRef.current);
             }
 
-            if (sessionId && studyModule?.items?.[currentIndex]) {
-                const itemId = studyModule.items[currentIndex].id;
+            if (sessionId && currentCard) {
+                const itemId = currentCard.id;
                 const durationMs = Date.now() - startTime;
 
                 if (isOffline) {
@@ -208,11 +234,11 @@ export default function StudyScreen() {
                     moduleId: id,
                     totalAnswered: totalAnsweredRef.current,
                     correctCount: correctCountRef.current,
-                    durationSeconds: elapsedSeconds,
+                    durationSeconds: elapsedSecondsRef.current,
                 });
             }
         }
-    }, [currentIndex, studyModule?.items?.length, isOffline, id, elapsedSeconds]);
+    }, [currentIndex, studyModule?.items?.length, isOffline, id]);
 
     // Flashcard SM-2 rating / swipe handler
     const gradeFlashcard = useCallback(
@@ -310,17 +336,51 @@ export default function StudyScreen() {
     }
 
     if (!studyModule || !studyModule.items || studyModule.items.length === 0) {
+        const emptyTitle =
+            emptyQueueReason === 'SM2'
+                ? (language === 'en' ? 'All Caught Up!' : 'Bugünlük Tekrar Tamamlandı!')
+                : emptyQueueReason === 'WRONG_ONLY'
+                    ? (language === 'en' ? 'No Mistakes to Review!' : 'Hatalı Soru Bulunamadı!')
+                    : (language === 'en' ? 'No Study Items Found' : 'Çalışılacak İçerik Bulunamadı');
+        const emptyDesc =
+            emptyQueueReason === 'SM2'
+                ? (language === 'en'
+                    ? 'You have no SM-2 cards due right now in this module.'
+                    : 'Bu modülde şu an vadesi gelmiş SM-2 kartı yok.')
+                : emptyQueueReason === 'WRONG_ONLY'
+                    ? (language === 'en'
+                        ? 'You have no wrong answers recorded in this module yet.'
+                        : 'Bu modülde henüz yanlış cevaplanmış soru bulunmuyor.')
+                    : (language === 'en'
+                        ? 'No ready cards found or network connection could not be established.'
+                        : 'Bu modülde seçilen mod için hazır kart yok veya ağ bağlantısı kurulamadı.');
+
         return (
             <Screen style={{ backgroundColor: '#09090B', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 }}>
-                <Ionicons name="alert-circle-outline" size={48} color="#71717A" style={{ marginBottom: 14 }} />
+                <Ionicons
+                    name={emptyQueueReason !== 'NONE' ? 'checkmark-circle-outline' : 'alert-circle-outline'}
+                    size={48}
+                    color={emptyQueueReason !== 'NONE' ? '#10B981' : '#71717A'}
+                    style={{ marginBottom: 14 }}
+                />
                 <Text style={{ color: '#F4F4F5', fontSize: 18, fontWeight: '700', marginBottom: 8, textAlign: 'center' }}>
-                    Çalışılacak İçerik Bulunamadı
+                    {emptyTitle}
                 </Text>
                 <Text style={{ color: '#A1A1AA', fontSize: 14, textAlign: 'center', marginBottom: 22 }}>
-                    Bu modülde seçilen mod için hazır kart yok veya ağ bağlantısı kurulamadı.
+                    {emptyDesc}
                 </Text>
+                {emptyQueueReason !== 'NONE' && (
+                    <TouchableOpacity
+                        onPress={() => router.replace(`/study/${id}?mode=NORMAL` as any)}
+                        style={[styles.primaryBtn, { marginBottom: 12 }]}
+                    >
+                        <Text style={styles.primaryBtnText}>
+                            {language === 'en' ? 'Study All Cards' : 'Tüm Kartları Çalış'}
+                        </Text>
+                    </TouchableOpacity>
+                )}
                 <TouchableOpacity onPress={() => router.back()} style={styles.secondaryBtn}>
-                    <Text style={styles.secondaryBtnText}>Geri Dön</Text>
+                    <Text style={styles.secondaryBtnText}>{t('common.back', language)}</Text>
                 </TouchableOpacity>
             </Screen>
         );
@@ -328,6 +388,7 @@ export default function StudyScreen() {
 
     if (sessionComplete) {
         const accuracy = totalAnswered > 0 ? Math.round((correctCount / totalAnswered) * 100) : 0;
+        const wrongCount = Math.max(0, totalAnswered - correctCount);
         return (
             <Screen style={{ backgroundColor: '#09090B', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 }}>
                 <StatusBar barStyle="light-content" backgroundColor="#09090B" />
@@ -338,23 +399,34 @@ export default function StudyScreen() {
                     >
                         <Ionicons name="trophy" size={44} color="#38BDF8" />
                     </Animated.View>
-                    <Text style={styles.completeTitle}>Oturum Tamamlandı!</Text>
+                    <Text style={styles.completeTitle}>{t('study.summary.title', language)}</Text>
                     <Text style={styles.completeSub}>{studyModule.title}</Text>
 
                     <View style={styles.statsGrid}>
                         <View style={styles.resultCard}>
                             <Text style={styles.resultValue}>%{accuracy}</Text>
-                            <Text style={styles.resultLabel}>Doğruluk</Text>
+                            <Text style={styles.resultLabel}>{t('study.summary.accuracy', language)}</Text>
                         </View>
                         <View style={styles.resultCard}>
                             <Text style={styles.resultValue}>{correctCount}/{totalAnswered}</Text>
-                            <Text style={styles.resultLabel}>Doğru</Text>
+                            <Text style={styles.resultLabel}>{t('study.summary.correct', language)}</Text>
                         </View>
                         <View style={styles.resultCard}>
                             <Text style={styles.resultValue}>{formatTimer(elapsedSeconds)}</Text>
-                            <Text style={styles.resultLabel}>Süre</Text>
+                            <Text style={styles.resultLabel}>{language === 'en' ? 'Time' : 'Süre'}</Text>
                         </View>
                     </View>
+
+                    {wrongCount > 0 && !isOffline && (
+                        <TouchableOpacity
+                            style={[styles.primaryBtn, { backgroundColor: '#F59E0B' }]}
+                            onPress={() => router.replace(`/study/${id}?mode=WRONG_ONLY` as any)}
+                        >
+                            <Text style={styles.primaryBtnText}>
+                                {t('study.summary.reviewWrong', language, { count: wrongCount })}
+                            </Text>
+                        </TouchableOpacity>
+                    )}
 
                     <TouchableOpacity
                         style={styles.primaryBtn}
@@ -364,6 +436,7 @@ export default function StudyScreen() {
                             totalAnsweredRef.current = 0;
                             correctCountRef.current = 0;
                             gradingLockRef.current = false;
+                            answeredItemIdsRef.current = new Set();
                             setCorrectCount(0);
                             setTotalAnswered(0);
                             setElapsedSeconds(0);
@@ -371,11 +444,11 @@ export default function StudyScreen() {
                             setReloadTrigger((r) => r + 1);
                         }}
                     >
-                        <Text style={styles.primaryBtnText}>Tekrar Çalış</Text>
+                        <Text style={styles.primaryBtnText}>{t('study.summary.studyAgain', language)}</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity style={styles.secondaryBtn} onPress={() => router.back()}>
-                        <Text style={styles.secondaryBtnText}>Modüle Dön</Text>
+                        <Text style={styles.secondaryBtnText}>{t('study.summary.backToModule', language)}</Text>
                     </TouchableOpacity>
                 </Animated.View>
             </Screen>
@@ -531,7 +604,9 @@ export default function StudyScreen() {
                         <Animated.View entering={FadeIn.duration(180)}>
                             <TouchableOpacity onPress={advanceCard} activeOpacity={0.8} style={styles.nextBtn}>
                                 <Text style={styles.nextBtnText}>
-                                    {currentIndex === studyModule.items.length - 1 ? 'Bitir' : 'Sıradaki'}
+                                    {currentIndex === studyModule.items.length - 1
+                                        ? (language === 'en' ? 'Finish' : 'Bitir')
+                                        : (language === 'en' ? 'Next' : 'Sıradaki')}
                                 </Text>
                                 <Ionicons name="arrow-forward" size={18} color="#09090B" />
                             </TouchableOpacity>

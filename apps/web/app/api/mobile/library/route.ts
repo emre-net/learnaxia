@@ -19,7 +19,12 @@ export async function GET(req: Request) {
                     status: { not: 'ARCHIVED' },
                     OR: [
                         { ownerId: user.id },
-                        { userLibrary: { some: { userId: user.id } } }
+                        {
+                            AND: [
+                                { visibility: 'PUBLIC' },
+                                { userLibrary: { some: { userId: user.id } } },
+                            ],
+                        },
                     ]
                 },
                 include: {
@@ -32,7 +37,12 @@ export async function GET(req: Request) {
                 where: {
                     OR: [
                         { ownerId: user.id },
-                        { userLibrary: { some: { userId: user.id } } }
+                        {
+                            AND: [
+                                { visibility: 'PUBLIC' },
+                                { userLibrary: { some: { userId: user.id } } },
+                            ],
+                        },
                     ]
                 },
                 include: {

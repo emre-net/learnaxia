@@ -201,13 +201,20 @@ export default function CreateLearningPlanPage() {
         setErrorMsg("");
 
         try {
+            const normalizedSyllabus = syllabus.map((item, idx) => ({
+                order: typeof item.order === "number" ? item.order : idx + 1,
+                title: String(item.title || `Adım ${idx + 1}`),
+                overview: String((item as any).overview || (item as any).description || ""),
+                estimatedMinutes: typeof (item as any).estimatedMinutes === "number" ? (item as any).estimatedMinutes : 5,
+            }));
+
             const res = await fetch("/api/ai/learning-path/start", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     topic,
                     depth,
-                    syllabus
+                    syllabus: normalizedSyllabus
                 })
             });
 

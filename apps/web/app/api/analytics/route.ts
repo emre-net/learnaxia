@@ -59,7 +59,10 @@ export async function GET(req: Request) {
 
         // 3. Module Performance — single grouped query (Fix #9: N+1)
         const allLibraryEntries = await prisma.userModuleLibrary.findMany({
-            where: { userId },
+            where: {
+                userId,
+                module: { status: { not: "ARCHIVED" } },
+            },
             include: {
                 module: {
                     select: { id: true, title: true }

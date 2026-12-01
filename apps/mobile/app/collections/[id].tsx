@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
     View, Text, FlatList, TouchableOpacity, KeyboardAvoidingView, Platform,
-    RefreshControl, StyleSheet, Alert, Modal, ActivityIndicator, TextInput
+    RefreshControl, StyleSheet, Alert, Modal, ActivityIndicator, TextInput, ScrollView
 } from 'react-native';
 import { Screen } from '@/components/ui/screen';
 import { BrandLoader } from '@/components/ui/brand-loader';
@@ -10,7 +10,7 @@ import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
-import { t, extractApiErrorMessage } from '@learnaxia/shared';
+import { t, extractApiErrorMessage, CATEGORIES, MAIN_CATEGORIES } from '@learnaxia/shared';
 import { useLanguage } from '@/hooks/use-language';
 
 type ModuleData = {
@@ -54,6 +54,30 @@ export default function CollectionDetailScreen() {
     const [editModalVisible, setEditModalVisible] = useState(false);
     const [editTitle, setEditTitle] = useState('');
     const [editDescription, setEditDescription] = useState('');
+    const [editVisibility, setEditVisibility] = useState<'PUBLIC' | 'PRIVATE'>('PRIVATE');
+    const [editCategory, setEditCategory] = useState<string>(MAIN_CATEGORIES[0] || 'Diller');
+    const [editSubCategory, setEditSubCategory] = useState<string>(
+        (CATEGORIES[MAIN_CATEGORIES[0] || 'Diller'] || [])[0] || 'İngilizce'
+    );
+    const [catModalVisible, setCatModalVisible] = useState(false);
+    const [subCatModalVisible, setSubCatModalVisible] = useState(false);
+
+    const openEditModal = () => {
+        if (!collection) return;
+        const defaultCat = MAIN_CATEGORIES[0] || 'Diller';
+        const matchedCat = collection.category && CATEGORIES[collection.category] ? collection.category : defaultCat;
+        const validSubs = CATEGORIES[matchedCat] || [];
+        const matchedSub =
+            collection.subCategory && validSubs.includes(collection.subCategory)
+                ? collection.subCategory
+                : validSubs[0] || '';
+        setEditTitle(collection.title);
+        setEditDescription(collection.description || '');
+        setEditVisibility(collection.visibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE');
+        setEditCategory(matchedCat);
+        setEditSubCategory(matchedSub);
+        setEditModalVisible(true);
+    };
 
     const fetchCollection = useCallback(async () => {
         setFetchError(false);
@@ -162,11 +186,18 @@ export default function CollectionDetailScreen() {
             Alert.alert('Hata', 'Koleksiyon adı en az 3 karakter olmalıdır.');
             return;
         }
+        if (editVisibility === 'PUBLIC' && (!editCategory || !editSubCategory)) {
+            Alert.alert('Eksik Bilgi', 'Herkese açık koleksiyonlar için ana kategori ve alt kategori seçmelisiniz.');
+            return;
+        }
         setActionLoading(true);
         try {
             await api.patch(`/mobile/collections/${collection.id}`, {
                 title: editTitle.trim(),
                 description: editDescription.trim(),
+                visibility: editVisibility,
+                category: editCategory || undefined,
+                subCategory: editSubCategory || undefined,
             });
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             setEditModalVisible(false);
@@ -315,11 +346,7 @@ export default function CollectionDetailScreen() {
                     {isOwner ? (
                         <>
                             <TouchableOpacity
-                                onPress={() => {
-                                    setEditTitle(collection.title);
-                                    setEditDescription(collection.description || '');
-                                    setEditModalVisible(true);
-                                }}
+                                onPress={openEditModal}
                                 style={styles.headerIconBtn}
                             >
                                 <Ionicons name="create-outline" size={18} color="#38BDF8" />
@@ -425,11 +452,17 @@ export default function CollectionDetailScreen() {
                             {modulesList.length > 0 && (
                                 <TouchableOpacity
                                     style={styles.studyAllBtn}
-                                    onPress={() => router.push(`/study/${modulesList[0].id}` as any)}
+                                    onPress={() =>
+                                        router.push(
+                                            `/study/daily?collectionId=${collection.id}&title=${encodeURIComponent(collection.title)}` as any
+                                        )
+                                    }
                                     activeOpacity={0.8}
                                 >
                                     <Ionicons name="play" size={16} color="#09090B" />
-                                    <Text style={styles.studyAllBtnText}>Çalış</Text>
+                                    <Text style={styles.studyAllBtnText}>
+                                        {language === 'en' ? 'Study All' : 'Hepsini Çalış'}
+                                    </Text>
                                 </TouchableOpacity>
                             )}
                         </View>
@@ -500,7 +533,7 @@ export default function CollectionDetailScreen() {
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                     style={styles.modalOverlay}
                 >
-                    <View style={styles.modalContent}>
+                    <View style={[styles.modalContent, { maxHeight: '85%' }]}>
                         <View style={styles.modalHeader}>
                             <Text style={styles.modalTitle}>Koleksiyonu Düzenle</Text>
                             <TouchableOpacity onPress={() => setEditModalVisible(false)}>
@@ -508,36 +541,161 @@ export default function CollectionDetailScreen() {
                             </TouchableOpacity>
                         </View>
 
-                        <Text style={styles.editFieldLabel}>Başlık</Text>
-                        <TextInput
-                            style={styles.editInput}
-                            value={editTitle}
-                            onChangeText={setEditTitle}
-                            placeholder="Koleksiyon adı"
-                            placeholderTextColor="#52525B"
-                        />
+                        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                            <Text style={styles.editFieldLabel}>Başlık</Text>
+                            <TextInput
+                                style={styles.editInput}
+                                value={editTitle}
+                                onChangeText={setEditTitle}
+                                placeholder="Koleksiyon adı"
+                                placeholderTextColor="#52525B"
+                            />
 
-                        <Text style={styles.editFieldLabel}>Açıklama</Text>
-                        <TextInput
-                            style={[styles.editInput, { minHeight: 80, textAlignVertical: 'top' }]}
-                            value={editDescription}
-                            onChangeText={setEditDescription}
-                            placeholder="Açıklama (opsiyonel)"
-                            placeholderTextColor="#52525B"
-                            multiline
-                        />
+                            <Text style={styles.editFieldLabel}>Açıklama</Text>
+                            <TextInput
+                                style={[styles.editInput, { minHeight: 80, textAlignVertical: 'top' }]}
+                                value={editDescription}
+                                onChangeText={setEditDescription}
+                                placeholder="Açıklama (opsiyonel)"
+                                placeholderTextColor="#52525B"
+                                multiline
+                            />
 
-                        <TouchableOpacity
-                            style={[styles.studyAllBtn, { marginTop: 8 }]}
-                            onPress={handleSaveMetadata}
-                            disabled={actionLoading}
-                        >
-                            <Text style={styles.studyAllBtnText}>
-                                {actionLoading ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
+                            <Text style={styles.editFieldLabel}>Görünürlük</Text>
+                            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+                                {(['PRIVATE', 'PUBLIC'] as const).map((vis) => {
+                                    const active = editVisibility === vis;
+                                    return (
+                                        <TouchableOpacity
+                                            key={vis}
+                                            onPress={() => setEditVisibility(vis)}
+                                            style={{
+                                                flex: 1,
+                                                flexDirection: 'row',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                gap: 6,
+                                                paddingVertical: 11,
+                                                borderRadius: 12,
+                                                backgroundColor: active ? 'rgba(56, 189, 248, 0.14)' : '#18181B',
+                                                borderWidth: 1,
+                                                borderColor: active ? '#38BDF8' : '#27272A',
+                                            }}
+                                        >
+                                            <Ionicons
+                                                name={vis === 'PUBLIC' ? 'globe-outline' : 'lock-closed-outline'}
+                                                size={15}
+                                                color={active ? '#38BDF8' : '#A1A1AA'}
+                                            />
+                                            <Text style={{ color: active ? '#F4F4F5' : '#A1A1AA', fontSize: 13, fontWeight: '600' }}>
+                                                {vis === 'PUBLIC' ? 'Herkese Açık' : 'Gizli'}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+
+                            <Text style={styles.editFieldLabel}>
+                                Kategori {editVisibility === 'PUBLIC' ? '*' : '(Opsiyonel)'}
                             </Text>
-                        </TouchableOpacity>
+                            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+                                <TouchableOpacity
+                                    style={[styles.editInput, { flex: 1, marginBottom: 0, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}
+                                    onPress={() => setCatModalVisible(true)}
+                                >
+                                    <Text style={{ color: '#F4F4F5', fontSize: 13, fontWeight: '600' }} numberOfLines={1}>
+                                        {editCategory || 'Kategori'}
+                                    </Text>
+                                    <Ionicons name="chevron-down" size={16} color="#A1A1AA" />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={[styles.editInput, { flex: 1, marginBottom: 0, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}
+                                    onPress={() => setSubCatModalVisible(true)}
+                                >
+                                    <Text style={{ color: '#F4F4F5', fontSize: 13, fontWeight: '600' }} numberOfLines={1}>
+                                        {editSubCategory || 'Alt Kategori'}
+                                    </Text>
+                                    <Ionicons name="chevron-down" size={16} color="#A1A1AA" />
+                                </TouchableOpacity>
+                            </View>
+
+                            <TouchableOpacity
+                                style={[styles.studyAllBtn, { marginTop: 8, marginBottom: 8 }]}
+                                onPress={handleSaveMetadata}
+                                disabled={actionLoading}
+                            >
+                                <Text style={styles.studyAllBtnText}>
+                                    {actionLoading ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
+                                </Text>
+                            </TouchableOpacity>
+                        </ScrollView>
                     </View>
                 </KeyboardAvoidingView>
+            </Modal>
+
+            {/* Category Picker Modal */}
+            <Modal visible={catModalVisible} transparent animationType="fade" onRequestClose={() => setCatModalVisible(false)}>
+                <View style={styles.modalOverlay}>
+                    <View style={[styles.modalContent, { maxHeight: '70%' }]}>
+                        <View style={styles.modalHeader}>
+                            <Text style={styles.modalTitle}>Ana Kategori Seç</Text>
+                            <TouchableOpacity onPress={() => setCatModalVisible(false)}>
+                                <Ionicons name="close" size={22} color="#A1A1AA" />
+                            </TouchableOpacity>
+                        </View>
+                        <FlatList
+                            data={MAIN_CATEGORIES}
+                            keyExtractor={(item) => item}
+                            renderItem={({ item }) => (
+                                <TouchableOpacity
+                                    style={styles.modalModuleItem}
+                                    onPress={() => {
+                                        setEditCategory(item);
+                                        setEditSubCategory((CATEGORIES[item] || [])[0] || '');
+                                        setCatModalVisible(false);
+                                    }}
+                                >
+                                    <Text style={[styles.modalModuleTitle, editCategory === item && { color: '#38BDF8' }]}>
+                                        {item}
+                                    </Text>
+                                    {editCategory === item && <Ionicons name="checkmark" size={18} color="#38BDF8" style={{ marginLeft: 'auto' }} />}
+                                </TouchableOpacity>
+                            )}
+                        />
+                    </View>
+                </View>
+            </Modal>
+
+            {/* SubCategory Picker Modal */}
+            <Modal visible={subCatModalVisible} transparent animationType="fade" onRequestClose={() => setSubCatModalVisible(false)}>
+                <View style={styles.modalOverlay}>
+                    <View style={[styles.modalContent, { maxHeight: '70%' }]}>
+                        <View style={styles.modalHeader}>
+                            <Text style={styles.modalTitle}>Alt Kategori Seç</Text>
+                            <TouchableOpacity onPress={() => setSubCatModalVisible(false)}>
+                                <Ionicons name="close" size={22} color="#A1A1AA" />
+                            </TouchableOpacity>
+                        </View>
+                        <FlatList
+                            data={CATEGORIES[editCategory] || []}
+                            keyExtractor={(item) => item}
+                            renderItem={({ item }) => (
+                                <TouchableOpacity
+                                    style={styles.modalModuleItem}
+                                    onPress={() => {
+                                        setEditSubCategory(item);
+                                        setSubCatModalVisible(false);
+                                    }}
+                                >
+                                    <Text style={[styles.modalModuleTitle, editSubCategory === item && { color: '#38BDF8' }]}>
+                                        {item}
+                                    </Text>
+                                    {editSubCategory === item && <Ionicons name="checkmark" size={18} color="#38BDF8" style={{ marginLeft: 'auto' }} />}
+                                </TouchableOpacity>
+                            )}
+                        />
+                    </View>
+                </View>
             </Modal>
         </Screen>
     );

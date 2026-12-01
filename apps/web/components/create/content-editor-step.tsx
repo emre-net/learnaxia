@@ -11,6 +11,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useTranslation } from "@/lib/i18n/i18n";
 
 import { motion, AnimatePresence } from "framer-motion";
+import { resolveTrueFalseAnswer } from "@learnaxia/shared";
 
 export function ContentEditorStep() {
     const { t } = useTranslation();
@@ -28,11 +29,17 @@ export function ContentEditorStep() {
 
     const handleAddItem = (item: any) => {
         if (editingItemIndex !== null) {
-            update(editingItemIndex, item);
+            update(editingItemIndex, {
+                ...item,
+                order: typeof item.order === "number" ? item.order : (editingItemData?.order ?? editingItemIndex),
+            });
             setEditingItemIndex(null);
             setEditingItemData(null);
         } else {
-            append(item);
+            append({
+                ...item,
+                order: typeof item.order === "number" ? item.order : fields.length,
+            });
         }
     };
 
@@ -50,13 +57,28 @@ export function ContentEditorStep() {
     };
 
     const getAnswerDisplay = (field: any) => {
-        const answer = field.content?.answer;
-        if (!answer) return t('creation.noAnswer');
-
-        if (field.type === 'MC') return `${t('creation.itemEditor.answerLabel')}: ${answer}`;
-        if (field.type === 'TRUE_FALSE') return `${t('creation.itemEditor.answerLabel')}: ${answer === "True" ? t('creation.itemEditor.trueLabel') : t('creation.itemEditor.falseLabel')}`;
-        if (field.type === 'FLASHCARD') return answer;
-        return answer;
+        const content = field.content || {};
+        if (field.type === 'TRUE_FALSE') {
+            const hasTfValue =
+                content.isTrue !== undefined ||
+                content.answer !== undefined ||
+                content.correctAnswer !== undefined;
+            if (!hasTfValue) return t('creation.noAnswer');
+            const isTrue = resolveTrueFalseAnswer(content);
+            return `${t('creation.itemEditor.answerLabel')}: ${isTrue ? t('creation.itemEditor.trueLabel') : t('creation.itemEditor.falseLabel')}`;
+        }
+        if (field.type === 'GAP') {
+            const gapAnswers = Array.isArray(content.answers) && content.answers.length > 0
+                ? content.answers.join(', ')
+                : content.answer;
+            return gapAnswers || t('creation.noAnswer');
+        }
+        if (field.type === 'MC') {
+            const mcAns = content.answer ?? content.correctAnswer;
+            return mcAns ? `${t('creation.itemEditor.answerLabel')}: ${mcAns}` : t('creation.noAnswer');
+        }
+        const fcAnswer = content.back || content.answer;
+        return fcAnswer || t('creation.noAnswer');
     };
 
     const getTypeLabel = (t_key: string) => {
@@ -115,7 +137,7 @@ export function ContentEditorStep() {
                                     transition={{ duration: 0.2 }}
                                 >
                                     <Card
-                                        className="p-5 flex justify-between items-center group hover:border-primary/50 hover:shadow-xl hover:shadow-primary/5 transition-all cursor-pointer bg-white/50 dark:bg-zinc-800/50 backdrop-blur-sm border-white/20 dark:border-white/10"
+                                        className="p-5 flex justify-between items-center group hover:border-primary/50 hover:shadow-xl hover:shadow-primary/5 transition-all cursor-pointer bg-[#121215] backdrop-blur-sm border-white/[0.08]"
                                         onClick={() => handleEditClick(index)}
                                     >
                                         <div className="flex gap-4 items-center overflow-hidden">

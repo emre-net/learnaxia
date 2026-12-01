@@ -163,4 +163,60 @@ describe('OfflineStorageService Unit Tests', () => {
         expect(await OfflineStorageService.getPendingQueueCount()).toBe(0);
         expect(mockStore.get('learnaxia_app_language')).toBe('tr');
     });
+
+    it('preserves pending offline notes across cacheNotes and syncs them via processSyncQueue', async () => {
+        await OfflineStorageService.cacheSingleNote({
+            id: 'local_note_123',
+            title: 'Çevrimdışı Not',
+            content: 'İçerik',
+            visibility: 'PRIVATE',
+        });
+        await OfflineStorageService.queueNoteUpsert({
+            tempId: 'local_note_123',
+            title: 'Çevrimdışı Not',
+            content: 'İçerik',
+            visibility: 'PRIVATE',
+        });
+        await OfflineStorageService.queueNoteUpsert({
+            noteId: 'remote-note-1',
+            title: 'Güncellenen Not',
+            content: 'Yeni metin',
+            visibility: 'PUBLIC',
+        });
+
+        // Stale server fetch should NOT overwrite pending local_note_123 or queued remote-note-1 edit
+        await OfflineStorageService.cacheNotes([
+            { id: 'remote-note-1', title: 'Eski Başlık', content: 'Eski', visibility: 'PRIVATE' },
+        ]);
+
+        const cachedBefore = await OfflineStorageService.getCachedNotes();
+        expect(cachedBefore.map((n) => n.id)).toContain('local_note_123');
+        expect(await OfflineStorageService.getPendingNoteCount()).toBe(2);
+
+        const fakeApi = {
+            post: jest.fn(async (url: string) => {
+                if (url === '/mobile/notes') {
+                    return { data: { id: 'server-note-999' } };
+                }
+                return { data: { ok: true } };
+            }),
+            patch: jest.fn(async () => ({ data: { ok: true } })),
+        };
+
+        const syncRes = await OfflineStorageService.processSyncQueue(fakeApi);
+        expect(syncRes.synced).toBe(2);
+        expect(fakeApi.post).toHaveBeenCalledWith('/mobile/notes', {
+            title: 'Çevrimdışı Not',
+            content: 'İçerik',
+            visibility: 'PRIVATE',
+        });
+        expect(fakeApi.patch).toHaveBeenCalledWith('/mobile/notes/remote-note-1', {
+            title: 'Güncellenen Not',
+            content: 'Yeni metin',
+            visibility: 'PUBLIC',
+        });
+        expect(await OfflineStorageService.getPendingNoteCount()).toBe(0);
+        expect(await OfflineStorageService.getCachedNote('local_note_123')).toBeNull();
+        expect((await OfflineStorageService.getCachedNote('server-note-999'))?.title).toBe('Çevrimdışı Not');
+    });
 });

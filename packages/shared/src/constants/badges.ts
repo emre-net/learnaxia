@@ -16,7 +16,9 @@ export type BadgeKey =
 export interface Badge {
   key: BadgeKey;
   label: string;
+  labelEn: string;
   description: string;
+  descriptionEn: string;
   emoji: string;
   color: string;
 }
@@ -25,56 +27,72 @@ export const BADGE_DEFINITIONS: Record<BadgeKey, Badge> = {
   egitmen: {
     key: 'egitmen',
     label: 'Eğitmen',
+    labelEn: 'Mentor',
     description: '20+ farklı kullanıcı modülünü aktif olarak çalıştı',
+    descriptionEn: '20+ unique users actively studied your modules',
     emoji: '🏫',
     color: '#3B82F6',
   },
   viral_icerik: {
     key: 'viral_icerik',
     label: 'Viral İçerik',
+    labelEn: 'Viral Creator',
     description: 'Bir modülün 50+ kez kütüphaneye eklendi',
+    descriptionEn: 'A module was saved to libraries 50+ times',
     emoji: '🚀',
     color: '#F59E0B',
   },
   uretici: {
     key: 'uretici',
     label: 'Üretici',
+    labelEn: 'Builder',
     description: '5+ public modül oluşturdu',
+    descriptionEn: 'Created 5+ public modules',
     emoji: '⚒️',
     color: '#8B5CF6',
   },
   hassas: {
     key: 'hassas',
     label: 'Hassas',
+    labelEn: 'Sharpshooter',
     description: '30 günlük ortalama doğruluk ≥ %90',
+    descriptionEn: '30-day average accuracy ≥ 90%',
     emoji: '🎯',
     color: '#10B981',
   },
   duzenli: {
     key: 'duzenli',
     label: 'Düzenli',
+    labelEn: 'Consistent',
     description: 'Bir ayda 20+ farklı gün aktif çalıştı',
+    descriptionEn: 'Studied on 20+ different days in a month',
     emoji: '📅',
     color: '#06B6D4',
   },
   sm2_ustasi: {
     key: 'sm2_ustasi',
     label: 'SM-2 Ustası',
+    labelEn: 'SM-2 Master',
     description: 'Aylık 200+ SM-2 zamanında kart tekrarı',
+    descriptionEn: '200+ on-time SM-2 card reviews in a month',
     emoji: '🧠',
     color: '#7C3AED',
   },
   derin_ogrenme: {
     key: 'derin_ogrenme',
     label: 'Derin Öğrenen',
+    labelEn: 'Deep Learner',
     description: 'Zor kartlarda (güç < %40) ≥ %75 başarı',
+    descriptionEn: '≥ 75% accuracy on hard cards (strength < 40%)',
     emoji: '🌊',
     color: '#1D4ED8',
   },
   topluluk_yildizi: {
     key: 'topluluk_yildizi',
     label: 'Topluluk Yıldızı',
+    labelEn: 'Community Star',
     description: 'İçerikleri toplam 100+ kez aktif çalışıldı',
+    descriptionEn: 'Content actively studied 100+ times in total',
     emoji: '⭐',
     color: '#F59E0B',
   },

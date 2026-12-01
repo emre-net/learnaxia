@@ -133,7 +133,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     useEffect(() => {
         if (!rootNavigationState?.key || isLoading) return;
 
-        const inAuthGroup = segments[0] === 'login' || segments[0] === 'register';
+        const inAuthGroup = segments[0] === 'login' || segments[0] === 'auth';
 
         if (!user && !inAuthGroup) {
             router.replace('/login');

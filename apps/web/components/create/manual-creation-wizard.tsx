@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -52,6 +53,7 @@ export function ManualCreationWizard() {
     const [isTransitioning, setIsTransitioning] = useState(false); // CRITICAL FIX: Prevent double-click submission
     const router = useRouter();
     const searchParams = useSearchParams();
+    const queryClient = useQueryClient();
     const editId = searchParams.get("edit");
     const isEditMode = !!editId;
     const { toast } = useToast();
@@ -152,6 +154,11 @@ export function ManualCreationWizard() {
             const url = isEditMode ? `/api/modules/${editId}` : "/api/modules";
             const method = isEditMode ? "PATCH" : "POST";
 
+            const normalizedItems = data.items.map((item: any, idx: number) => ({
+                ...item,
+                order: typeof item.order === "number" ? item.order : idx,
+            }));
+
             const res = await fetch(url, {
                 method: method,
                 headers: { "Content-Type": "application/json" },
@@ -162,7 +169,7 @@ export function ManualCreationWizard() {
                     visibility: data.visibility,
                     isForkable: data.visibility === "PUBLIC" ? (data.isForkable ?? true) : false,
                     status: 'ACTIVE',
-                    items: data.items, // Ensure items are sent
+                    items: normalizedItems,
                     category: data.category,
                     subCategory: data.subCategory
                 })
@@ -171,11 +178,15 @@ export function ManualCreationWizard() {
             if (!res.ok) throw new Error(t('validation.failedToSave'));
 
             const result = await res.json();
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['library-modules'] }),
+                editId ? queryClient.invalidateQueries({ queryKey: ['module', editId] }) : Promise.resolve(),
+            ]);
             toast({
                 title: t('common.success'),
                 description: isEditMode ? t('validation.moduleUpdated') : t('validation.moduleCreated'),
             });
-            router.push(`/dashboard/library`); // Redirect to library after creation/update
+            router.push(editId ? `/dashboard/modules/${editId}` : `/dashboard/library`);
 
         } catch (error) {
             console.error(error);

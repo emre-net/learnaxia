@@ -160,8 +160,7 @@ export default function PrivacyPage() {
                             <p className="mb-3">Platformumuz yalnızca işlevsel çerezler kullanmaktadır:</p>
                             <ul className="list-disc list-inside space-y-1">
                                 <li><strong>Oturum çerezi:</strong> Güvenli girişi sürdürmek için zorunludur</li>
-                                <li><strong>Tema tercihi:</strong> Karanlık/aydınlık mod tercihini hatırlatır</li>
-                                <li><strong>Dil tercihi:</strong> Seçtiğiniz dili kaydeder</li>
+                                <li><strong>Dil tercihi:</strong> Seçtiğiniz arayüz dilini kaydeder</li>
                             </ul>
                             <p className="mt-3">
                                 Analitik veya reklam amacıyla üçüncü taraf çerez kullanılmamaktadır.

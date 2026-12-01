@@ -4,6 +4,8 @@ import { Screen } from '@/components/ui/screen';
 import { BrandLoader } from '@/components/ui/brand-loader';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { CameraView } from 'expo-camera';
+import { useLanguage } from '@/hooks/use-language';
+
 interface CameraScreenProps {
     cameraRef: React.RefObject<CameraView | null>;
     isGenerating: boolean;
@@ -16,6 +18,9 @@ interface CameraScreenProps {
  * create.tsx'ten ayrı bileşene alındı.
  */
 export function CameraScreen({ cameraRef, isGenerating, onCapture, onClose }: CameraScreenProps) {
+    const { language } = useLanguage();
+    const isTr = language === 'tr';
+
     return (
         <Screen style={styles.screen}>
             <CameraView style={{ flex: 1 }} facing="back" ref={cameraRef}>
@@ -23,9 +28,9 @@ export function CameraScreen({ cameraRef, isGenerating, onCapture, onClose }: Ca
                     {/* Header */}
                     <View style={styles.header}>
                         <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-                            <IconSymbol name="xmark" size={24} color="white" />
+                            <IconSymbol name="xmark" size={24} color="#F4F4F5" />
                         </TouchableOpacity>
-                        <Text style={styles.title}>Sorunu Kareye Al</Text>
+                        <Text style={styles.title}>{isTr ? 'Sorunu Kareye Al' : 'Frame Your Question'}</Text>
                         {/* Simetri için boş alan */}
                         <View style={{ width: 48 }} />
                     </View>
@@ -39,7 +44,9 @@ export function CameraScreen({ cameraRef, isGenerating, onCapture, onClose }: Ca
                     </View>
 
                     {/* Hint */}
-                    <Text style={styles.hint}>Soruyu çerçeve içine al</Text>
+                    <Text style={styles.hint}>
+                        {isTr ? 'Soruyu çerçeve içine al' : 'Place question inside the frame'}
+                    </Text>
 
                     {/* Capture Button */}
                     <View style={styles.footer}>
@@ -153,12 +160,12 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 4,
-        borderColor: '#FFFFFF',
+        borderColor: '#F4F4F5',
     },
     captureInner: {
         width: 64,
         height: 64,
         borderRadius: 32,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F4F4F5',
     },
 });

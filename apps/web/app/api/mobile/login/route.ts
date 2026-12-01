@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 import { LoginSchema } from '@learnaxia/shared';
 import { SignJWT } from 'jose';
 import { MobileRefreshService } from '@/lib/auth/mobile-refresh';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 const JWT_EXPIRY_DAYS = 1;
 
@@ -18,7 +18,7 @@ function getJwtSecret(): Uint8Array {
 
 export async function POST(req: Request) {
   try {
-    const ip = req.headers.get('x-forwarded-for') || 'unknown';
+    const ip = getClientIp(req);
 
     let json;
     try {
@@ -75,6 +75,7 @@ export async function POST(req: Request) {
         emailVerified: true,
         deletedAt: true,
         sessionVersion: true,
+        settings: true,
       },
     });
 
@@ -122,6 +123,7 @@ export async function POST(req: Request) {
         image: user.image,
         language: user.language,
         role: user.role,
+        settings: (user.settings as Record<string, unknown> | null) ?? {},
       },
     });
   } catch (error) {

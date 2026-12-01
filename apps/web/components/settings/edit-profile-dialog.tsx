@@ -9,6 +9,8 @@ import { User } from "lucide-react";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { useToast } from "@/components/ui/use-toast";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
 
 interface EditProfileDialogProps {
     user: {
@@ -27,6 +29,8 @@ export function EditProfileDialog({ user, trigger }: EditProfileDialogProps) {
     const [isLoading, setIsLoading] = useState(false);
     const { toast } = useToast();
     const router = useRouter();
+    const queryClient = useQueryClient();
+    const { update: updateSession } = useSession();
 
     // Sync state with prop when user data loads or clears
     useEffect(() => {
@@ -45,10 +49,12 @@ export function EditProfileDialog({ user, trigger }: EditProfileDialogProps) {
             });
 
             if (!res.ok) {
-                const error = await res.text();
-                throw new Error(error);
+                const errData = await res.json().catch(() => null);
+                throw new Error(errData?.error || (await res.text().catch(() => "Profil güncellenemedi")));
             }
 
+            await updateSession({ name, handle, image }).catch(() => {});
+            await queryClient.invalidateQueries({ queryKey: ["profile"] });
             toast({ title: "Başarılı", description: "Profil güncellendi." });
             router.refresh();
             setOpen(false);

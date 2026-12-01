@@ -227,11 +227,21 @@ export async function collectSignals(
     // type filtresi YOK — platforma yeni tip eklenince otomatik kapsanır.
     const [
         publicModulesCreated,
+        allTimePublicModulesCreated,
         privateModulesCreated,
         collectionsCreated,
         notesCreated,
         journeysCreated,
     ] = await Promise.all([
+        prisma.module.count({
+            where: {
+                creatorId: userId,
+                visibility: 'PUBLIC',
+                status: { not: 'ARCHIVED' },
+                archivedAt: null,
+                createdAt: { gte: period, lt: periodEnd },
+            },
+        }),
         prisma.module.count({
             where: { creatorId: userId, visibility: 'PUBLIC', status: { not: 'ARCHIVED' }, archivedAt: null },
         }),
@@ -285,9 +295,9 @@ export async function collectSignals(
         journeyCompletions = 0;
     }
 
-    // ── 12. CONTENT ADOPTION ──────────────────────────────────────────────
+    // ── 12. CONTENT ADOPTION (dönem içi aktif adoption; çift sayımı önler) ────
     const adoptionData = await prisma.contentAdoptionLog.aggregate({
-        where: { ownerId: userId, counted: true },
+        where: { ownerId: userId, counted: true, lastStudyAt: { gte: period, lt: periodEnd } },
         _count: { id: true },
         _avg: { studentAccuracy: true },
     });
@@ -385,9 +395,9 @@ export async function collectSignals(
         // Anti-gaming
         velocityPenalty,
         patternPenalty,
-        // Badge raw
+        // Badge raw (rozetler tüm zamanlar birikimli kontrol edilir)
         maxModuleSaveCount,
-        publicModulesCreated,
+        publicModulesCreated: allTimePublicModulesCreated,
         last30DayAccuracy,
         activeDaysThisMonth: activeDays,
         sm2OnTimeCardsThisMonth,

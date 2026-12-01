@@ -4,6 +4,7 @@ import { getMobileUser } from '@/lib/auth/mobile-jwt';
 import { AIService } from '@/domains/ai/ai.service';
 import { AIError } from '@/domains/ai/ai.interface';
 import { InsufficientTokensError, insufficientTokensResponse, withTokenCharge } from '@/domains/token/token.service';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 export const maxDuration = 60;
 
@@ -12,6 +13,15 @@ export async function POST(req: Request) {
         const user = await getMobileUser(req);
         if (!user) {
             return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+        }
+
+        const rateLimit = await checkRateLimit({
+            key: `ai-solve-photo:${user.id}`,
+            limit: 5,
+            windowMs: 60 * 1000,
+        });
+        if (!rateLimit.allowed) {
+            return NextResponse.json({ message: 'Rate limit exceeded. Try again later.' }, { status: 429 });
         }
 
         const formData = await req.formData();
@@ -25,18 +35,6 @@ export async function POST(req: Request) {
         const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
         if (file.size > MAX_FILE_SIZE) {
             return NextResponse.json({ message: 'File is too large (max 10MB)' }, { status: 413 });
-        }
-
-        const oneMinuteAgo = new Date(Date.now() - 60 * 1000);
-        const recentRequests = await prisma.solvedQuestion.count({
-            where: {
-                userId: user.id,
-                createdAt: { gte: oneMinuteAgo }
-            }
-        });
-
-        if (recentRequests >= 5) {
-            return NextResponse.json({ message: 'Rate limit exceeded. Try again later.' }, { status: 429 });
         }
 
         const bytes = await file.arrayBuffer();

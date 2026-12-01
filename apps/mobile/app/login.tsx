@@ -143,11 +143,44 @@ export default function LoginScreen() {
             } else {
                 await register(trimmedName || undefined, trimmedEmail, password, trimmedHandle);
             }
-        } catch (error) {
+        } catch (error: any) {
+            const status = error?.response?.status;
+            const code = error?.response?.data?.code;
             const fallback = isLogin
                 ? t('auth.loginErrorMessage', currentLang)
                 : t('auth.registerErrorMessage', currentLang);
-            Alert.alert(t('auth.errorTitle', currentLang), extractApiErrorMessage(error, fallback));
+            const msg = extractApiErrorMessage(error, fallback);
+
+            if (isLogin && (status === 403 || code === 'EMAIL_NOT_VERIFIED')) {
+                Alert.alert(
+                    t('auth.errorTitle', currentLang),
+                    msg,
+                    [
+                        { text: t('auth.cancel', currentLang), style: 'cancel' },
+                        {
+                            text: currentLang === 'en' ? 'Resend Email' : 'Doğrulama Gönder',
+                            onPress: async () => {
+                                try {
+                                    await api.post('/auth/resend-verification', { email: trimmedEmail });
+                                    Alert.alert(
+                                        t('common.success', currentLang),
+                                        currentLang === 'en'
+                                            ? 'Verification email has been resent.'
+                                            : 'Doğrulama e-postası tekrar gönderildi.'
+                                    );
+                                } catch (resendErr) {
+                                    Alert.alert(
+                                        t('auth.errorTitle', currentLang),
+                                        extractApiErrorMessage(resendErr, fallback)
+                                    );
+                                }
+                            },
+                        },
+                    ]
+                );
+            } else {
+                Alert.alert(t('auth.errorTitle', currentLang), msg);
+            }
         } finally {
             setLoading(false);
         }

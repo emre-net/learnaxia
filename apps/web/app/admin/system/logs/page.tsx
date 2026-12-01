@@ -10,6 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
+import {
     AlertCircle,
     Search,
     Filter,
@@ -43,6 +50,7 @@ export default function LogsPage() {
     const [level, setLevel] = useState("");
     const [page, setPage] = useState(1);
     const [pagination, setPagination] = useState<any>({});
+    const [selectedLog, setSelectedLog] = useState<any | null>(null);
 
     const fetchLogs = async () => {
         setLoading(true);
@@ -92,7 +100,7 @@ export default function LogsPage() {
                     <ShieldAlert className="h-12 w-12 text-rose-500" />
                 </div>
                 <h1 className="text-3xl font-black text-white uppercase italic tracking-tighter">Yetkisiz Erişim</h1>
-                <p className="text-slate-400 font-medium">Bu sayfayı görüntülemek için yeterli yetkiniz bulunmuyor. Sistemdeki rolünüz: <span className="text-rose-400 font-bold uppercase">{(session?.user as any)?.role || 'QUEST'}</span></p>
+                <p className="text-slate-400 font-medium">Bu sayfayı görüntülemek için yeterli yetkiniz bulunmuyor. Sistemdeki rolünüz: <span className="text-rose-400 font-bold uppercase">{(session?.user as any)?.role || 'GUEST'}</span></p>
                 <Button onClick={() => router.push("/dashboard")} className="rounded-2xl h-12 px-8 font-black bg-white text-slate-950 mt-4 transition-all active:scale-95 hover:bg-slate-200">
                     Dashboard'a Dön
                 </Button>
@@ -205,10 +213,14 @@ export default function LogsPage() {
                                             </div>
                                         </td>
                                         <td className="p-4 px-8 text-right align-top pt-5">
-                                            <Button variant="ghost" size="sm" className="opacity-0 group-hover:opacity-100 rounded-xl font-black text-[11px] transition-all bg-slate-800/50 hover:bg-indigo-500 hover:text-white" onClick={() => {
-                                                console.log(log);
-                                                alert(JSON.stringify(log, null, 2));
-                                            }}>DETAYLAR</Button>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="opacity-0 group-hover:opacity-100 rounded-xl font-black text-[11px] transition-all bg-slate-800/50 hover:bg-indigo-500 hover:text-white"
+                                                onClick={() => setSelectedLog(log)}
+                                            >
+                                                DETAYLAR
+                                            </Button>
                                         </td>
                                     </tr>
                                 ))}
@@ -224,6 +236,23 @@ export default function LogsPage() {
                     </div>
                 </CardContent>
             </Card>
+
+            <Dialog open={!!selectedLog} onOpenChange={(open) => !open && setSelectedLog(null)}>
+                <DialogContent className="sm:max-w-2xl bg-slate-900 border-slate-800 text-slate-100 rounded-2xl">
+                    <DialogHeader>
+                        <DialogTitle className="text-lg font-bold flex items-center gap-2">
+                            <Terminal className="w-5 h-5 text-indigo-400" />
+                            Sistem Log Detayı
+                        </DialogTitle>
+                        <DialogDescription className="text-slate-400">
+                            {selectedLog?.createdAt ? new Date(selectedLog.createdAt).toLocaleString("tr-TR") : ""}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <pre className="max-h-[60vh] overflow-auto rounded-xl bg-slate-950 border border-slate-800 p-4 text-xs text-slate-300 font-mono whitespace-pre-wrap break-words">
+                        {selectedLog ? JSON.stringify(selectedLog, null, 2) : ""}
+                    </pre>
+                </DialogContent>
+            </Dialog>
 
             <div className="flex flex-col sm:flex-row justify-between items-center gap-4 py-4 bg-slate-900/40 p-6 rounded-[1.5rem] border border-slate-800">
                 <div className="text-slate-500 font-bold text-sm">

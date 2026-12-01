@@ -10,6 +10,7 @@ const SettingsPatchSchema = z.object({
     emailNotifications: z.boolean().optional(),
     inAppNotifications: z.boolean().optional(),
     moduleNotifications: z.boolean().optional(),
+    profilePrivate: z.boolean().optional(),
 });
 
 async function resolveUserId(req: Request): Promise<string | null> {
@@ -33,6 +34,7 @@ export async function GET(req: Request) {
             emailNotifications: settings.emailNotifications ?? true,
             inAppNotifications: settings.inAppNotifications ?? true,
             moduleNotifications: settings.moduleNotifications ?? true,
+            profilePrivate: settings.profilePrivate ?? false,
         });
     } catch (error) {
         console.error("[USER_SETTINGS_GET]", error);
@@ -61,6 +63,7 @@ export async function PATCH(req: Request) {
             emailNotifications: updated.emailNotifications ?? true,
             inAppNotifications: updated.inAppNotifications ?? true,
             moduleNotifications: updated.moduleNotifications ?? true,
+            profilePrivate: updated.profilePrivate ?? false,
         });
     } catch (error) {
         if (error instanceof z.ZodError) {

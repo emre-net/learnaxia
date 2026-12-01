@@ -40,6 +40,10 @@ export async function GET(req: Request) {
                     item: {
                         module: {
                             status: { not: "ARCHIVED" },
+                            OR: [
+                                { ownerId: userId },
+                                { visibility: "PUBLIC" },
+                            ],
                         },
                     },
                 },

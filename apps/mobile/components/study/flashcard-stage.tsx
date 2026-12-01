@@ -112,7 +112,10 @@ export function FlashcardStage({
             <GestureDetector gesture={panGesture}>
                 <Animated.View style={swipeCardStyle}>
                     <TouchableOpacity activeOpacity={0.96} onPress={onToggleFlip} style={styles.flashcard}>
-                        <Animated.View style={[styles.cardFace, frontAnimStyle]}>
+                        <Animated.View
+                            style={[styles.cardFace, frontAnimStyle]}
+                            pointerEvents={flipped ? 'none' : 'auto'}
+                        >
                             <View style={styles.label}>
                                 <Text style={styles.labelText}>{t('study.questionLabel', language)}</Text>
                             </View>
@@ -133,7 +136,10 @@ export function FlashcardStage({
                             </View>
                         </Animated.View>
 
-                        <Animated.View style={[styles.cardFace, styles.cardFaceBack, backAnimStyle]}>
+                        <Animated.View
+                            style={[styles.cardFace, styles.cardFaceBack, backAnimStyle]}
+                            pointerEvents={flipped ? 'auto' : 'none'}
+                        >
                             <View style={[styles.label, { borderColor: 'rgba(56, 189, 248, 0.3)' }]}>
                                 <Text style={[styles.labelText, { color: '#38BDF8' }]}>
                                     {t('study.answerLabel', language)}

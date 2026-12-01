@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { Screen } from '@/components/ui/screen';
 import { BrandLoader } from '@/components/ui/brand-loader';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import Animated, {
     FadeIn, FadeInDown,
@@ -55,8 +55,14 @@ const SM2_BUTTONS = [
 ] as const;
 
 export default function DailyStudyScreen() {
+    const params = useLocalSearchParams<{ collectionId?: string; title?: string }>();
+    const collectionId = typeof params.collectionId === 'string' && params.collectionId ? params.collectionId : null;
+    const paramTitle = typeof params.title === 'string' && params.title ? params.title : null;
+    const isCollectionMode = Boolean(collectionId);
+
     const router = useRouter();
     const { language } = useLanguage();
+    const isTr = language === 'tr';
     const { user } = useAuth();
     const showTimer = (user as any)?.settings?.showStudyTimer !== false;
 
@@ -83,26 +89,40 @@ export default function DailyStudyScreen() {
     useEffect(() => {
         const initStudy = async () => {
             try {
-                const sessionRes = await api.post('/mobile/study/start-daily');
+                const sessionRes = collectionId
+                    ? await api.post('/study/start-collection', { collectionId })
+                    : await api.post('/mobile/study/start-daily');
                 if (sessionRes.data?.items && sessionRes.data.items.length > 0) {
+                    const resolvedTitle = collectionId
+                        ? (paramTitle || sessionRes.data.collection?.title || (isTr ? 'Koleksiyon Çalışması' : 'Collection Study'))
+                        : (t('dashboard.dailyReview.title', language) || 'Günlük Tekrar');
                     setStudyModule({
-                        title: t('dashboard.dailyReview.title', language) || 'Günlük Tekrar',
+                        title: resolvedTitle,
                         items: sessionRes.data.items,
                     });
                     setSessionId(sessionRes.data.sessionId || null);
                     setSessionMap(sessionRes.data.sessionMap || {});
                     setStartTime(Date.now());
                 } else {
-                    setError('Bugün için tekrar edilecek kart kalmadı.');
+                    setError(
+                        collectionId
+                            ? (isTr ? 'Bu koleksiyonda çalışılacak aktif kart bulunamadı.' : 'No active cards found in this collection.')
+                            : (isTr ? 'Bugün için tekrar edilecek kart kalmadı.' : 'No cards due for review today.')
+                    );
                 }
             } catch (err: any) {
-                setError(err?.response?.data?.error || 'Günlük tekrar yüklenemedi.');
+                setError(
+                    err?.response?.data?.error ||
+                        (collectionId
+                            ? (isTr ? 'Koleksiyon oturumu başlatılamadı.' : 'Could not start collection study session.')
+                            : (isTr ? 'Günlük tekrar yüklenemedi.' : 'Could not load daily review.'))
+                );
             } finally {
                 setLoading(false);
             }
         };
         initStudy();
-    }, [language]);
+    }, [language, collectionId, paramTitle, isTr]);
 
     const logItemAnswer = useCallback(
         (quality: number) => {
@@ -181,17 +201,21 @@ export default function DailyStudyScreen() {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         if (totalAnswered > 0 && !sessionComplete) {
             Alert.alert(
-                'Günlük Tekrardan Çık',
-                'İlerlemeniz kaydedildi. Oturumu sonlandırmak istiyor musunuz?',
+                isCollectionMode
+                    ? (isTr ? 'Koleksiyon Çalışmasından Çık' : 'Exit Collection Study')
+                    : (isTr ? 'Günlük Tekrardan Çık' : 'Exit Daily Review'),
+                isTr
+                    ? 'İlerlemeniz kaydedildi. Oturumu sonlandırmak istiyor musunuz?'
+                    : 'Your progress has been saved. Do you want to end the session?',
                 [
-                    { text: 'Devam Et', style: 'cancel' },
-                    { text: 'Çık', style: 'destructive', onPress: () => router.back() },
+                    { text: isTr ? 'Devam Et' : 'Continue', style: 'cancel' },
+                    { text: isTr ? 'Çık' : 'Exit', style: 'destructive', onPress: () => router.back() },
                 ]
             );
         } else {
             router.back();
         }
-    }, [totalAnswered, sessionComplete, router]);
+    }, [totalAnswered, sessionComplete, router, isCollectionMode, isTr]);
 
     const formatTimer = (sec: number) => {
         const m = Math.floor(sec / 60);
@@ -202,7 +226,14 @@ export default function DailyStudyScreen() {
     if (loading) {
         return (
             <Screen style={styles.centerScreen}>
-                <BrandLoader size="lg" label="Günlük tekrar hazırlanıyor..." />
+                <BrandLoader
+                    size="lg"
+                    label={
+                        isCollectionMode
+                            ? (isTr ? 'Koleksiyon hazırlanıyor...' : 'Preparing collection...')
+                            : (isTr ? 'Günlük tekrar hazırlanıyor...' : 'Preparing daily review...')
+                    }
+                />
             </Screen>
         );
     }
@@ -211,15 +242,19 @@ export default function DailyStudyScreen() {
         return (
             <Screen style={styles.centerScreen}>
                 <View style={styles.iconCircle}>
-                    <MaterialIcons name="done-all" size={44} color="#10B981" />
+                    <MaterialIcons name={isCollectionMode ? 'folder-open' : 'done-all'} size={44} color="#10B981" />
                 </View>
-                <Text style={styles.emptyTitle}>Harika İş Çıkardın!</Text>
+                <Text style={styles.emptyTitle}>
+                    {isCollectionMode
+                        ? (isTr ? 'Koleksiyon Boş' : 'Empty Collection')
+                        : (isTr ? 'Harika İş Çıkardın!' : 'Great Work!')}
+                </Text>
                 <Text style={styles.emptyDesc}>
-                    {error || 'Bugün için tekrar edilecek kart kalmadı.'}
+                    {error || (isTr ? 'Bugün için tekrar edilecek kart kalmadı.' : 'No cards left to review today.')}
                 </Text>
                 <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
                     <Ionicons name="arrow-back" size={18} color="#F4F4F5" style={{ marginRight: 8 }} />
-                    <Text style={styles.backBtnText}>Ana Ekrana Dön</Text>
+                    <Text style={styles.backBtnText}>{isTr ? 'Geri Dön' : 'Go Back'}</Text>
                 </TouchableOpacity>
             </Screen>
         );
@@ -237,26 +272,34 @@ export default function DailyStudyScreen() {
                     >
                         <MaterialIcons name="emoji-events" size={42} color="#38BDF8" />
                     </Animated.View>
-                    <Text style={styles.sessionTitle}>Günlük Tekrar Tamamlandı!</Text>
-                    <Text style={styles.sessionSub}>Bugünkü hedefine başarıyla ulaştın.</Text>
+                    <Text style={styles.sessionTitle}>
+                        {isCollectionMode
+                            ? (isTr ? 'Koleksiyon Çalışması Tamamlandı!' : 'Collection Study Complete!')
+                            : (isTr ? 'Günlük Tekrar Tamamlandı!' : 'Daily Review Complete!')}
+                    </Text>
+                    <Text style={styles.sessionSub}>
+                        {isCollectionMode
+                            ? studyModule.title
+                            : (isTr ? 'Bugünkü hedefine başarıyla ulaştın.' : 'You completed your daily goal.')}
+                    </Text>
 
                     <View style={styles.statsRow}>
                         <View style={styles.statBox}>
                             <Text style={styles.statVal}>%{accuracy}</Text>
-                            <Text style={styles.statLbl}>Doğruluk</Text>
+                            <Text style={styles.statLbl}>{isTr ? 'Doğruluk' : 'Accuracy'}</Text>
                         </View>
                         <View style={styles.statBox}>
                             <Text style={styles.statVal}>{correctCount}/{totalAnswered}</Text>
-                            <Text style={styles.statLbl}>Doğru</Text>
+                            <Text style={styles.statLbl}>{isTr ? 'Doğru' : 'Correct'}</Text>
                         </View>
                         <View style={styles.statBox}>
                             <Text style={styles.statVal}>{formatTimer(elapsedSeconds)}</Text>
-                            <Text style={styles.statLbl}>Süre</Text>
+                            <Text style={styles.statLbl}>{isTr ? 'Süre' : 'Time'}</Text>
                         </View>
                     </View>
 
                     <TouchableOpacity onPress={() => router.back()} style={styles.doneBtn}>
-                        <Text style={styles.doneBtnText}>Ana Ekrana Dön</Text>
+                        <Text style={styles.doneBtnText}>{isTr ? 'Geri Dön' : 'Go Back'}</Text>
                     </TouchableOpacity>
                 </Animated.View>
             </Screen>
@@ -387,7 +430,9 @@ export default function DailyStudyScreen() {
                         <Animated.View entering={FadeIn.duration(180)}>
                             <TouchableOpacity onPress={advanceCard} activeOpacity={0.8} style={styles.nextBtn}>
                                 <Text style={styles.nextBtnText}>
-                                    {currentIndex === studyModule.items.length - 1 ? 'Bitir' : 'Sıradaki'}
+                                    {currentIndex === studyModule.items.length - 1
+                                        ? (isTr ? 'Bitir' : 'Finish')
+                                        : (isTr ? 'Sıradaki' : 'Next')}
                                 </Text>
                                 <Ionicons name="arrow-forward" size={18} color="#09090B" />
                             </TouchableOpacity>

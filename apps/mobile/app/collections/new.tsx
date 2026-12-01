@@ -103,7 +103,7 @@ export default function NewCollectionScreen() {
                 >
                     {saving
                         ? <BrandLoader size={16} showBlur={false} />
-                        : <MaterialIcons name="check" size={16} color="white" />
+                        : <MaterialIcons name="check" size={16} color="#F4F4F5" />
                     }
                     <Text style={styles.saveBtnText}>
                         {saving ? 'Oluşturuluyor' : 'Oluştur'}
@@ -529,7 +529,7 @@ const styles = StyleSheet.create({
     },
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.7)',
+        backgroundColor: 'rgba(9, 9, 11, 0.78)',
         justifyContent: 'center',
         paddingHorizontal: 24,
     },

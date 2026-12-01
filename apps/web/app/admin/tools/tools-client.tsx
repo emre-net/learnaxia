@@ -48,7 +48,7 @@ export default function AdminToolsClient() {
         e.preventDefault();
         const trimmed = aiTopic.trim();
         if (!trimmed) {
-            alert("Lütfen bir konu başlığı girin.");
+            setStatus({ type: 'error', message: "Lütfen bir konu başlığı girin." });
             return;
         }
 

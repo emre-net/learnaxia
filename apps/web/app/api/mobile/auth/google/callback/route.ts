@@ -22,7 +22,8 @@ function sanitizeRedirectUri(rawUri: string | null): string {
 
     try {
         const parsed = new URL(rawUri);
-        if (parsed.protocol === 'learnaxia:' || parsed.protocol === 'exp:') {
+        const allowExpoGo = process.env.NODE_ENV !== 'production';
+        if (parsed.protocol === 'learnaxia:' || (allowExpoGo && parsed.protocol === 'exp:')) {
             return rawUri;
         }
     } catch {
@@ -52,7 +53,6 @@ function renderRedirectHtml(targetUrl: string, isError: boolean = false, errorMe
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LearnAxia - ${isError ? 'Giriş Başarısız' : 'Giriş Başarılı'}</title>
-    ${!isError ? `<meta http-equiv="refresh" content="0;url=${safeUrlAttr}" />` : ''}
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {

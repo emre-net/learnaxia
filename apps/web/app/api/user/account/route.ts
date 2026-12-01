@@ -33,25 +33,28 @@ export async function DELETE(req: Request) {
             return NextResponse.json({ error: 'Hesap zaten silinmiş.' }, { status: 400 });
         }
 
-        // Soft delete: 30 gün sonra hard delete için işaretle
-        await prisma.user.update({
-            where: { id: userId },
-            data: {
-                status: 'DELETED',
-                deletedAt: new Date(),
-                // Email'i anonimleştir — böylece aynı email ile yeniden kayıt açık kalır
-                email: `deleted_${userId}@learnaxia.deleted`,
-                name: 'Silinmiş Kullanıcı',
-                handle: null,
-                image: null,
-            }
-        });
-
-        // Mobile refresh token'larını iptal et
-        await prisma.mobileRefreshToken.updateMany({
-            where: { userId },
-            data: { revokedAt: new Date() }
-        });
+        // Soft delete: 30 gün sonra hard delete için işaretle, OAuth Account bağlantılarını ve tüm oturumları iptal et
+        await prisma.$transaction([
+            prisma.account.deleteMany({ where: { userId } }),
+            prisma.session.deleteMany({ where: { userId } }),
+            prisma.mobileRefreshToken.updateMany({
+                where: { userId, revokedAt: null },
+                data: { revokedAt: new Date() }
+            }),
+            prisma.user.update({
+                where: { id: userId },
+                data: {
+                    status: 'DELETED',
+                    deletedAt: new Date(),
+                    email: `deleted_${userId}@learnaxia.deleted`,
+                    name: 'Silinmiş Kullanıcı',
+                    handle: null,
+                    image: null,
+                    password: null,
+                    sessionVersion: { increment: 1 },
+                }
+            }),
+        ]);
 
         return NextResponse.json({
             success: true,

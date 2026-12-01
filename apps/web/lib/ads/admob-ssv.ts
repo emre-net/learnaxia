@@ -78,8 +78,16 @@ export function extractAdMobSignedContent(rawUrl: string): {
         return null;
     }
 
+    const rawSigned = rawQuery.slice(0, sigIndex);
+    let signedContent = rawSigned;
+    try {
+        signedContent = decodeURIComponent(rawSigned.replace(/\+/g, " "));
+    } catch {
+        signedContent = rawSigned;
+    }
+
     return {
-        signedContent: rawQuery.slice(0, sigIndex),
+        signedContent,
         signatureBase64,
         keyId,
     };

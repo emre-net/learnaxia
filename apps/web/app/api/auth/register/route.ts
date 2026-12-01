@@ -5,11 +5,11 @@ import prisma from "@/lib/prisma";
 import { RegisterSchema } from "@learnaxia/shared";
 import { generateVerificationToken } from "@/lib/tokens";
 import { sendVerificationEmail } from "@/lib/mail";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
     try {
-        const ip = req.headers.get('x-forwarded-for') || 'unknown';
+        const ip = getClientIp(req);
 
         // Rate limit: IP başına saatte 3 kayıt
         const ipLimit = await checkRateLimit({
@@ -39,6 +39,17 @@ export async function POST(req: Request) {
 
         if (existingUserEmail) {
             if (!existingUserEmail.emailVerified) {
+                const collidingHandle = await prisma.user.findFirst({
+                    where: { handle, NOT: { id: existingUserEmail.id } },
+                    select: { id: true },
+                });
+                if (collidingHandle) {
+                    return NextResponse.json(
+                        { error: "Bu kullanıcı adı zaten alınmış." },
+                        { status: 409 }
+                    );
+                }
+
                 const hashedPassword = await bcrypt.hash(password, 10);
 
                 await prisma.user.update({

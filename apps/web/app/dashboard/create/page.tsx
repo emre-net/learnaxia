@@ -125,7 +125,7 @@ export default function AtölyePage() {
                 <div className="h-px bg-white/10 ml-[70px]" />
 
                 {/* Manual Note Write */}
-                <Link href="/dashboard/create/manual-note" className="group flex items-center p-4 sm:p-5 hover:bg-white/5 transition-colors">
+                <Link href="/dashboard/notes/new" className="group flex items-center p-4 sm:p-5 hover:bg-white/5 transition-colors">
                     <div className="h-10 w-10 rounded-xl bg-amber-500/10 flex items-center justify-center mr-4 group-hover:bg-amber-500/20 transition-colors">
                         <FileText className="h-5 w-5 text-amber-400" />
                     </div>

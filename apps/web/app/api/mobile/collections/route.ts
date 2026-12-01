@@ -11,6 +11,7 @@ const CreateCollectionSchema = z.object({
     isPublic: z.boolean().optional(),
     category: z.string().optional(),
     subCategory: z.string().optional(),
+    moduleIds: z.array(z.string()).optional(),
 }).superRefine((val, ctx) => {
     const isPub = val.isPublic ?? (val.visibility === "PUBLIC");
     if (isPub) {
@@ -38,6 +39,7 @@ export async function POST(req: Request) {
             isPublic: validatedData.isPublic ?? (validatedData.visibility === "PUBLIC"),
             category: validatedData.category,
             subCategory: validatedData.subCategory,
+            moduleIds: validatedData.moduleIds,
         });
 
         return NextResponse.json(collection, { status: 201 });

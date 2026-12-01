@@ -45,18 +45,39 @@ function StudyInterface() {
                 })
             });
 
-            // Guest local persistence via Dexie IndexedDB
+            // Guest local persistence via Dexie IndexedDB (progress + sessions + itemSessions)
             if (isGuest || sessionId?.startsWith('guest_')) {
                 try {
                     const { db } = await import('@/lib/guest-db');
+                    const now = new Date();
+                    const guestSid = sessionId || `guest_${moduleId || 'tutorial'}`;
+                    const existingProgress = await db.guestProgress.get(result.itemId);
+                    const isCorrect = result.quality >= 3;
                     await db.guestProgress.put({
                         itemId: result.itemId,
                         moduleId: moduleId || 'tutorial',
-                        contentHash: currentItem?.hash || 'guest_item_hash',
-                        correctCount: result.quality >= 3 ? 1 : 0,
-                        wrongCount: result.quality < 3 ? 1 : 0,
-                        lastResult: result.quality >= 3 ? 'CORRECT' : 'WRONG',
-                        lastReviewedAt: new Date()
+                        contentHash: currentItem?.hash || existingProgress?.contentHash || 'guest_item_hash',
+                        correctCount: (existingProgress?.correctCount ?? 0) + (isCorrect ? 1 : 0),
+                        wrongCount: (existingProgress?.wrongCount ?? 0) + (isCorrect ? 0 : 1),
+                        lastResult: isCorrect ? 'CORRECT' : 'WRONG',
+                        lastReviewedAt: now,
+                    });
+                    const existingSess = await db.guestSessions.get(guestSid);
+                    await db.guestSessions.put({
+                        id: guestSid,
+                        moduleId: moduleId || 'tutorial',
+                        startedAt: existingSess?.startedAt || now,
+                        completedAt: now,
+                        durationMs: (existingSess?.durationMs ?? 0) + elapsedMs,
+                        mode: (mode === 'QUIZ' ? 'NORMAL' : mode) as any,
+                    });
+                    await db.guestItemSessions.put({
+                        id: `${guestSid}_${result.itemId}_${Date.now()}`,
+                        sessionId: guestSid,
+                        itemId: result.itemId,
+                        result: isCorrect ? 'CORRECT' : 'WRONG',
+                        durationMs: elapsedMs,
+                        createdAt: now,
                     });
                 } catch (dexieErr) {
                     console.warn("Guest local storage write bypassed", dexieErr);

@@ -127,7 +127,7 @@ export function CreateCollectionDialog({ children }: { children?: React.ReactNod
                     </Button>
                 )}
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[500px] border-white/20 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl">
+            <DialogContent className="sm:max-w-[500px] border-white/[0.08] bg-[#121215] backdrop-blur-xl text-[#f4f4f5]">
                 <DialogHeader>
                     <DialogTitle className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600">
                         {t('creation.collection.newTitle')}

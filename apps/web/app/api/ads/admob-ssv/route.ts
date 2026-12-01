@@ -46,12 +46,13 @@ export async function GET(req: Request) {
             metadata: { adUnit, adNetwork, rewardItem },
         });
 
-        // Always respond 200 to verified AdMob webhooks (even duplicates/cap) so AdMob stops retrying
+        // Always respond 200 to verified AdMob webhooks (even duplicates/cap/deleted user) so AdMob stops retrying
         return NextResponse.json({
             ok: true,
             credited: result.credited,
             duplicate: Boolean(result.duplicate),
             capReached: Boolean(result.capReached),
+            userMissing: Boolean(result.userMissing),
         });
     } catch (error) {
         console.error("AdMob SSV error:", error);

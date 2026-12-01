@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useStudyStore } from "@/stores/study-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { getStudyDictionary } from "@/lib/i18n/dictionaries";
@@ -19,8 +19,9 @@ import { StudyControls } from "@/components/study/study-controls";
 import { StudySummary } from "@/components/study/study-summary";
 import { Badge } from "@/components/ui/badge";
 
-function DailyStudyInterface() {
+function DailyStudyInterface({ collectionTitle }: { collectionTitle?: string | null }) {
     const { items, currentIndex, mode, nextItem, sessionId, sessionMap } = useStudyStore();
+    const { language } = useSettingsStore();
     const currentItem = items[currentIndex];
     const cardStartRef = useRef<number>(Date.now());
 
@@ -60,11 +61,11 @@ function DailyStudyInterface() {
         <div className="flex flex-col items-center min-h-screen p-4 bg-[#09090b] text-[#f4f4f5]">
             <StudyHeader />
 
-            {/* Context Badge for Mixed Review */}
+            {/* Context Badge for Collection or Mixed Daily Review */}
             <div className="w-full max-w-5xl flex justify-center mt-4">
                 <Badge variant="outline" className="bg-indigo-500/10 text-indigo-400 border-indigo-500/30 gap-1.5 py-1 px-3">
                     <Sparkles className="w-3.5 h-3.5" />
-                    Karma Günlük Tekrar
+                    {collectionTitle || (language === 'en' ? 'Daily Mixed Review' : 'Karma Günlük Tekrar')}
                 </Badge>
             </div>
 
@@ -91,38 +92,52 @@ function DailyStudyInterface() {
     );
 }
 
-export default function DailyStudyPage() {
+function DailyStudyPageContent() {
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const collectionId = searchParams.get('collectionId');
     const initSession = useStudyStore(state => state.initSession);
     const { language } = useSettingsStore();
     const dict = getStudyDictionary(language);
 
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [collectionTitle, setCollectionTitle] = useState<string | null>(null);
 
     useEffect(() => {
         async function startSession() {
             try {
                 setIsLoading(true);
-                const res = await fetch('/api/study/start-daily', {
+                setError(null);
+                const endpoint = collectionId ? '/api/study/start-collection' : '/api/study/start-daily';
+                const res = await fetch(endpoint, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' }
+                    headers: { 'Content-Type': 'application/json' },
+                    ...(collectionId ? { body: JSON.stringify({ collectionId }) } : {}),
                 });
 
                 if (!res.ok) {
-                    const err = await res.json();
-                    throw new Error(err.error || dict.errorStarting);
+                    const err = await res.json().catch(() => ({}));
+                    const rawMsg = err.error || dict.errorStarting;
+                    if (!collectionId && rawMsg === "No reviews due today.") {
+                        throw new Error(language === 'en' ? 'No reviews due today.' : 'Bugün için tekrar edilecek kart kalmadı.');
+                    }
+                    throw new Error(rawMsg);
                 }
 
                 const data = await res.json();
 
-                if (data.items.length === 0) {
+                if (!data.items || data.items.length === 0) {
                     setError(dict.noItems);
                     setIsLoading(false);
                     return;
                 }
 
-                initSession("DAILY_MIXED", data.items, 'SM2', data.resumedFromIndex, data.sessionId, false, data.sessionMap || {});
+                if (data.collectionTitle) {
+                    setCollectionTitle(data.collectionTitle);
+                }
+                const storeModuleId = collectionId ? `COLLECTION:${collectionId}` : "DAILY_MIXED";
+                initSession(storeModuleId, data.items, collectionId ? 'NORMAL' : 'SM2', data.resumedFromIndex, data.sessionId, false, data.sessionMap || {});
             } catch (err: any) {
                 console.error(err);
                 setError(err.message || dict.errorStarting);
@@ -132,28 +147,36 @@ export default function DailyStudyPage() {
         }
 
         startSession();
-    }, [initSession, dict.errorStarting, dict.noItems]);
+    }, [collectionId, initSession, dict.errorStarting, dict.noItems, language]);
 
     if (isLoading) {
         return (
-            <div className="flex flex-col items-center justify-center h-screen gap-4">
-                <BrandLoader size="lg" label="Günlük kampın hazırlanıyor..." />
+            <div className="flex flex-col items-center justify-center h-screen gap-4 bg-[#09090b] text-[#f4f4f5]">
+                <BrandLoader size="lg" label={collectionId ? (language === 'en' ? 'Preparing collection...' : 'Koleksiyon hazırlanıyor...') : (language === 'en' ? 'Preparing your daily session...' : 'Günlük kampın hazırlanıyor...')} />
             </div>
         );
     }
 
     if (error) {
         return (
-            <div className="flex flex-col items-center justify-center h-screen gap-4 p-4 text-center">
+            <div className="flex flex-col items-center justify-center h-screen gap-4 p-4 text-center bg-[#09090b] text-[#f4f4f5]">
                 <AlertCircle className="h-10 w-10 text-destructive" />
-                <h2 className="text-xl font-semibold">Kamp Başlatılamadı</h2>
+                <h2 className="text-xl font-semibold">{language === 'en' ? 'Could Not Start Session' : 'Oturum Başlatılamadı'}</h2>
                 <p className="text-muted-foreground max-w-sm">{error}</p>
-                <Button variant="outline" onClick={() => router.push(`/dashboard`)}>
-                    Ana Ekrana Dön
+                <Button variant="outline" onClick={() => router.push(collectionId ? `/dashboard/collections/${collectionId}` : `/dashboard`)}>
+                    {collectionId ? (language === 'en' ? 'Back to Collection' : 'Koleksiyona Dön') : (language === 'en' ? 'Back to Dashboard' : 'Ana Ekrana Dön')}
                 </Button>
             </div>
         );
     }
 
-    return <DailyStudyInterface />;
+    return <DailyStudyInterface collectionTitle={collectionTitle} />;
+}
+
+export default function DailyStudyPage() {
+    return (
+        <Suspense fallback={<div className="flex items-center justify-center h-screen bg-[#09090b]"><BrandLoader size="lg" /></div>}>
+            <DailyStudyPageContent />
+        </Suspense>
+    );
 }

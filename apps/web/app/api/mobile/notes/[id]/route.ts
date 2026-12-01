@@ -6,7 +6,7 @@ import prisma from "@/lib/prisma";
 
 const updateNoteSchema = z.object({
     title: z.string().optional(),
-    content: z.string().optional(),
+    content: z.string().trim().min(1, "Not içeriği boş olamaz").optional(),
     visibility: z.enum(["PUBLIC", "PRIVATE"]).optional(),
 });
 

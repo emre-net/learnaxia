@@ -1,35 +1,10 @@
 import prisma from "@/lib/prisma";
 import { resolveTrueFalseAnswer } from "@learnaxia/shared";
 
-export async function startDailyStudySession(userId: string) {
+async function buildMultiModuleStudyPayload(userId: string, items: any[]) {
+    if (!items.length) return null;
+
     const now = new Date();
-
-    const dueProgressRecords = await prisma.sM2Progress.findMany({
-        where: {
-            userId,
-            nextReviewAt: { lte: now },
-            isRetired: false,
-            item: {
-                module: {
-                    status: { not: "ARCHIVED" },
-                    OR: [{ ownerId: userId }, { visibility: "PUBLIC" }],
-                },
-            },
-        },
-        include: {
-            item: true,
-        },
-        orderBy: {
-            nextReviewAt: "asc",
-        },
-        take: 100,
-    });
-
-    if (dueProgressRecords.length === 0) {
-        return null;
-    }
-
-    const items = dueProgressRecords.map((p) => p.item);
     const distinctModuleIds = Array.from(new Set(items.map((item) => item.moduleId)));
 
     // Create one LearningSession per distinct moduleId so ProgressService validates every item authentically
@@ -91,5 +66,88 @@ export async function startDailyStudySession(userId: string) {
         sessionMap,
         items: formattedItems,
         resumedFromIndex: 0,
+    };
+}
+
+export async function startDailyStudySession(userId: string) {
+    const now = new Date();
+
+    const dueProgressRecords = await prisma.sM2Progress.findMany({
+        where: {
+            userId,
+            nextReviewAt: { lte: now },
+            isRetired: false,
+            item: {
+                module: {
+                    status: { not: "ARCHIVED" },
+                    OR: [{ ownerId: userId }, { visibility: "PUBLIC" }],
+                },
+            },
+        },
+        include: {
+            item: true,
+        },
+        orderBy: {
+            nextReviewAt: "asc",
+        },
+        take: 100,
+    });
+
+    if (dueProgressRecords.length === 0) {
+        return null;
+    }
+
+    return buildMultiModuleStudyPayload(userId, dueProgressRecords.map((p) => p.item));
+}
+
+export async function startCollectionStudySession(userId: string, collectionId: string) {
+    const [collection, contentAccess] = await Promise.all([
+        prisma.collection.findUnique({
+            where: { id: collectionId },
+            include: {
+                items: {
+                    orderBy: { order: "asc" },
+                    include: {
+                        module: {
+                            include: {
+                                items: {
+                                    orderBy: { order: "asc" },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        }),
+        prisma.userContentAccess.findUnique({
+            where: { userId_resourceId: { userId, resourceId: collectionId } },
+            select: { userId: true },
+        }),
+    ]);
+
+    if (!collection) {
+        throw new Error("NOT_FOUND: Collection not found");
+    }
+
+    if (collection.visibility === "PRIVATE" && collection.ownerId !== userId && !contentAccess) {
+        throw new Error("FORBIDDEN: Unauthorized access to private collection");
+    }
+
+    const accessibleItems = collection.items
+        .map((ci) => ci.module)
+        .filter((mod) => mod && mod.status !== "ARCHIVED" && (mod.visibility === "PUBLIC" || mod.ownerId === userId))
+        .flatMap((mod) => mod.items || []);
+
+    if (accessibleItems.length === 0) {
+        return null;
+    }
+
+    const payload = await buildMultiModuleStudyPayload(userId, accessibleItems.slice(0, 200));
+    if (!payload) return null;
+
+    return {
+        ...payload,
+        collectionId: collection.id,
+        collectionTitle: collection.title,
     };
 }

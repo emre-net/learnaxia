@@ -12,8 +12,8 @@ export default function AICreatePage() {
     return (
         <div className="container mx-auto px-4">
             <div className="mb-6 mt-8">
-                <h1 className="text-3xl font-bold tracking-tight">AI Content Generator</h1>
-                <p className="text-muted-foreground">Turn any topic into interactive study materials in seconds.</p>
+                <h1 className="text-3xl font-bold tracking-tight">AI İçerik Üretici</h1>
+                <p className="text-muted-foreground">Konuyu veya dokümanı saniyeler içinde etkileşimli çalışma setine dönüştürün.</p>
             </div>
             <Suspense fallback={<div className="flex justify-center py-12"><BrandLoader size="lg" /></div>}>
                 <AICreationWizard />

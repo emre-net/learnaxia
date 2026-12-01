@@ -5,8 +5,20 @@ const MODULE_INDEX_KEY = 'learnaxia_offline_module_index';
 const NOTE_CACHE_PREFIX = 'learnaxia_note_';
 const NOTE_INDEX_KEY = 'learnaxia_offline_note_index';
 const SYNC_QUEUE_KEY = 'learnaxia_offline_sync_queue';
+const NOTE_SYNC_QUEUE_KEY = 'learnaxia_offline_note_queue';
 const DEAD_LETTER_KEY = 'learnaxia_offline_dead_letter';
 const USER_PROFILE_KEY = 'learnaxia_offline_user_profile';
+
+export interface OfflineNoteUpsert {
+    id: string;
+    noteId?: string;
+    tempId?: string;
+    title: string;
+    content: string;
+    visibility: 'PUBLIC' | 'PRIVATE';
+    timestamp: number;
+    retryCount: number;
+}
 
 export interface OfflineStudyAnswer {
     id: string;
@@ -107,21 +119,92 @@ export class OfflineStorageService {
     }
 
     /**
-     * Çevrimdışı notları yerel önbelleğe kaydeder
+     * Çevrimdışı notları yerel önbelleğe kaydeder; senkron bekleyen yerel notları/taslakları korur.
      */
     static async cacheNotes(notes: any[]): Promise<void> {
         if (!Array.isArray(notes)) return;
         return this.withLock(async () => {
             try {
+                const rawNoteQueue = await AsyncStorage.getItem(NOTE_SYNC_QUEUE_KEY);
+                const pendingNotes: OfflineNoteUpsert[] = rawNoteQueue ? JSON.parse(rawNoteQueue) : [];
+                const protectedIds = new Set<string>();
+                for (const p of pendingNotes) {
+                    if (p.noteId) protectedIds.add(p.noteId);
+                    if (p.tempId) protectedIds.add(p.tempId);
+                }
+
+                const rawPrevIndex = await AsyncStorage.getItem(NOTE_INDEX_KEY);
+                const prevIndex: string[] = rawPrevIndex ? JSON.parse(rawPrevIndex) : [];
+
                 const index: string[] = [];
+                // Keep protected unsynced local notes/edits ahead so user never loses offline work
+                for (const id of prevIndex) {
+                    if (id.startsWith('local_note_') || protectedIds.has(id)) {
+                        const existing = await AsyncStorage.getItem(`${NOTE_CACHE_PREFIX}${id}`);
+                        if (existing) index.push(id);
+                    }
+                }
+
                 for (const note of notes) {
                     if (!note?.id) continue;
-                    index.push(note.id);
-                    await AsyncStorage.setItem(`${NOTE_CACHE_PREFIX}${note.id}`, JSON.stringify(note));
+                    if (!index.includes(note.id)) {
+                        index.push(note.id);
+                    }
+                    if (!protectedIds.has(note.id)) {
+                        await AsyncStorage.setItem(`${NOTE_CACHE_PREFIX}${note.id}`, JSON.stringify(note));
+                    }
                 }
                 await AsyncStorage.setItem(NOTE_INDEX_KEY, JSON.stringify(index));
             } catch (error) {
                 console.error('[OfflineStorageService] Error caching notes:', error);
+            }
+        });
+    }
+
+    static async queueNoteUpsert(payload: {
+        noteId?: string;
+        tempId?: string;
+        title: string;
+        content: string;
+        visibility: 'PUBLIC' | 'PRIVATE';
+    }): Promise<void> {
+        return this.withLock(async () => {
+            try {
+                const rawQueue = await AsyncStorage.getItem(NOTE_SYNC_QUEUE_KEY);
+                const queue: OfflineNoteUpsert[] = rawQueue ? JSON.parse(rawQueue) : [];
+                const matchKey = payload.noteId || payload.tempId;
+                const filtered = matchKey
+                    ? queue.filter((q) => (q.noteId || q.tempId) !== matchKey)
+                    : queue;
+
+                filtered.push({
+                    id: `note_op_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+                    noteId: payload.noteId,
+                    tempId: payload.tempId,
+                    title: payload.title,
+                    content: payload.content,
+                    visibility: payload.visibility,
+                    timestamp: Date.now(),
+                    retryCount: 0,
+                });
+                await AsyncStorage.setItem(NOTE_SYNC_QUEUE_KEY, JSON.stringify(filtered));
+            } catch (error) {
+                console.error('[OfflineStorageService] Error queuing note upsert:', error);
+            }
+        });
+    }
+
+    static async removeNoteFromSyncQueue(noteOrTempId: string): Promise<void> {
+        if (!noteOrTempId) return;
+        return this.withLock(async () => {
+            try {
+                const rawQueue = await AsyncStorage.getItem(NOTE_SYNC_QUEUE_KEY);
+                if (!rawQueue) return;
+                const queue: OfflineNoteUpsert[] = JSON.parse(rawQueue);
+                const filtered = queue.filter((q) => q.noteId !== noteOrTempId && q.tempId !== noteOrTempId);
+                await AsyncStorage.setItem(NOTE_SYNC_QUEUE_KEY, JSON.stringify(filtered));
+            } catch {
+                // ignore
             }
         });
     }
@@ -269,12 +352,26 @@ export class OfflineStorageService {
         });
     }
 
+    static async getPendingNoteCount(): Promise<number> {
+        try {
+            const rawQueue = await AsyncStorage.getItem(NOTE_SYNC_QUEUE_KEY);
+            if (!rawQueue) return 0;
+            const queue: OfflineNoteUpsert[] = JSON.parse(rawQueue);
+            return queue.length;
+        } catch {
+            return 0;
+        }
+    }
+
     static async getPendingQueueCount(): Promise<number> {
         try {
-            const rawQueue = await AsyncStorage.getItem(SYNC_QUEUE_KEY);
-            if (!rawQueue) return 0;
-            const queue: OfflineStudyAnswer[] = JSON.parse(rawQueue);
-            return queue.length;
+            const [rawStudyQueue, rawNoteQueue] = await Promise.all([
+                AsyncStorage.getItem(SYNC_QUEUE_KEY),
+                AsyncStorage.getItem(NOTE_SYNC_QUEUE_KEY),
+            ]);
+            const studyCount = rawStudyQueue ? (JSON.parse(rawStudyQueue) as OfflineStudyAnswer[]).length : 0;
+            const noteCount = rawNoteQueue ? (JSON.parse(rawNoteQueue) as OfflineNoteUpsert[]).length : 0;
+            return studyCount + noteCount;
         } catch {
             return 0;
         }
@@ -340,75 +437,126 @@ export class OfflineStorageService {
         return this.withLock(async () => {
             try {
                 const rawQueue = await AsyncStorage.getItem(SYNC_QUEUE_KEY);
-                if (!rawQueue) return { synced: 0, failed: 0, deadLettered: 0 };
-
-                const queue: OfflineStudyAnswer[] = JSON.parse(rawQueue);
-                if (queue.length === 0) return { synced: 0, failed: 0, deadLettered: 0 };
-
-                const groupedByModule: Record<string, OfflineStudyAnswer[]> = {};
-                for (const item of queue) {
-                    if (!groupedByModule[item.moduleId]) {
-                        groupedByModule[item.moduleId] = [];
-                    }
-                    groupedByModule[item.moduleId].push(item);
-                }
+                const queue: OfflineStudyAnswer[] = rawQueue ? JSON.parse(rawQueue) : [];
 
                 let syncedCount = 0;
                 let failedCount = 0;
-                const remainingQueue: OfflineStudyAnswer[] = [];
-                const rawDead = await AsyncStorage.getItem(DEAD_LETTER_KEY);
-                const deadLetters: OfflineStudyAnswer[] = rawDead ? JSON.parse(rawDead) : [];
                 let newDeadCount = 0;
 
-                const pushFailure = (ans: OfflineStudyAnswer, status?: number) => {
-                    failedCount++;
-                    const isPermanentClientError = status === 400 || status === 403 || status === 404;
-                    if (isPermanentClientError || ans.retryCount >= 5) {
-                        deadLetters.push({ ...ans, retryCount: ans.retryCount + 1 });
-                        newDeadCount++;
-                    } else {
-                        remainingQueue.push({ ...ans, retryCount: ans.retryCount + 1 });
-                    }
-                };
-
-                for (const [moduleId, answers] of Object.entries(groupedByModule)) {
-                    try {
-                        const sessionRes = await apiClient.post('/mobile/study/start', {
-                            moduleId,
-                            mode: 'NORMAL',
-                        });
-                        const realSessionId = sessionRes.data?.sessionId;
-                        if (!realSessionId) {
-                            throw new Error('Could not start remote session for sync');
+                if (queue.length > 0) {
+                    const groupedByModule: Record<string, OfflineStudyAnswer[]> = {};
+                    for (const item of queue) {
+                        if (!groupedByModule[item.moduleId]) {
+                            groupedByModule[item.moduleId] = [];
                         }
+                        groupedByModule[item.moduleId].push(item);
+                    }
 
-                        for (const ans of answers) {
-                            try {
-                                await apiClient.post('/mobile/study/log', {
-                                    sessionId: realSessionId,
-                                    itemId: ans.itemId,
-                                    quality: ans.quality,
-                                    durationMs: ans.durationMs,
-                                });
-                                syncedCount++;
-                            } catch (err: any) {
-                                console.warn('[OfflineStorageService] Error logging synced item:', ans.itemId, err?.message);
-                                pushFailure(ans, err?.response?.status);
+                    const remainingQueue: OfflineStudyAnswer[] = [];
+                    const rawDead = await AsyncStorage.getItem(DEAD_LETTER_KEY);
+                    const deadLetters: OfflineStudyAnswer[] = rawDead ? JSON.parse(rawDead) : [];
+
+                    const pushFailure = (ans: OfflineStudyAnswer, status?: number) => {
+                        failedCount++;
+                        const isPermanentClientError = status === 400 || status === 403 || status === 404;
+                        if (isPermanentClientError || ans.retryCount >= 5) {
+                            deadLetters.push({ ...ans, retryCount: ans.retryCount + 1 });
+                            newDeadCount++;
+                        } else {
+                            remainingQueue.push({ ...ans, retryCount: ans.retryCount + 1 });
+                        }
+                    };
+
+                    for (const [moduleId, answers] of Object.entries(groupedByModule)) {
+                        try {
+                            const sessionRes = await apiClient.post('/mobile/study/start', {
+                                moduleId,
+                                mode: 'NORMAL',
+                            });
+                            const realSessionId = sessionRes.data?.sessionId;
+                            if (!realSessionId) {
+                                throw new Error('Could not start remote session for sync');
+                            }
+
+                            for (const ans of answers) {
+                                try {
+                                    await apiClient.post('/mobile/study/log', {
+                                        sessionId: realSessionId,
+                                        itemId: ans.itemId,
+                                        quality: ans.quality,
+                                        durationMs: ans.durationMs,
+                                    });
+                                    syncedCount++;
+                                } catch (err: any) {
+                                    console.warn('[OfflineStorageService] Error logging synced item:', ans.itemId, err?.message);
+                                    pushFailure(ans, err?.response?.status);
+                                }
+                            }
+                        } catch (sessionErr: any) {
+                            console.warn('[OfflineStorageService] Could not start session for module:', moduleId, sessionErr?.message);
+                            const status = sessionErr?.response?.status;
+                            for (const ans of answers) {
+                                pushFailure(ans, status);
                             }
                         }
-                    } catch (sessionErr: any) {
-                        console.warn('[OfflineStorageService] Could not start session for module:', moduleId, sessionErr?.message);
-                        const status = sessionErr?.response?.status;
-                        for (const ans of answers) {
-                            pushFailure(ans, status);
-                        }
+                    }
+
+                    await AsyncStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(remainingQueue));
+                    if (deadLetters.length > 0) {
+                        await AsyncStorage.setItem(DEAD_LETTER_KEY, JSON.stringify(deadLetters.slice(-100)));
                     }
                 }
 
-                await AsyncStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(remainingQueue));
-                if (deadLetters.length > 0) {
-                    await AsyncStorage.setItem(DEAD_LETTER_KEY, JSON.stringify(deadLetters.slice(-100)));
+                // Also sync offline notes queue (creations & edits)
+                const rawNoteQueue = await AsyncStorage.getItem(NOTE_SYNC_QUEUE_KEY);
+                if (rawNoteQueue) {
+                    const noteQueue: OfflineNoteUpsert[] = JSON.parse(rawNoteQueue);
+                    const remainingNoteQueue: OfflineNoteUpsert[] = [];
+                    for (const op of noteQueue) {
+                        try {
+                            if (op.noteId) {
+                                await apiClient.patch?.(`/mobile/notes/${op.noteId}`, {
+                                    title: op.title,
+                                    content: op.content,
+                                    visibility: op.visibility,
+                                });
+                            } else if (op.tempId) {
+                                const created = await apiClient.post('/mobile/notes', {
+                                    title: op.title,
+                                    content: op.content,
+                                    visibility: op.visibility,
+                                });
+                                if (created?.data?.id) {
+                                    await AsyncStorage.removeItem(`${NOTE_CACHE_PREFIX}${op.tempId}`);
+                                    await AsyncStorage.setItem(
+                                        `${NOTE_CACHE_PREFIX}${created.data.id}`,
+                                        JSON.stringify({
+                                            id: created.data.id,
+                                            title: op.title,
+                                            content: op.content,
+                                            visibility: op.visibility,
+                                            updatedAt: new Date().toISOString(),
+                                        })
+                                    );
+                                    const rawIdx = await AsyncStorage.getItem(NOTE_INDEX_KEY);
+                                    const idx: string[] = rawIdx ? JSON.parse(rawIdx) : [];
+                                    const nextIdx = [created.data.id, ...idx.filter((x) => x !== op.tempId && x !== created.data.id)];
+                                    await AsyncStorage.setItem(NOTE_INDEX_KEY, JSON.stringify(nextIdx));
+                                }
+                            }
+                            syncedCount++;
+                        } catch (noteErr: any) {
+                            failedCount++;
+                            const st = noteErr?.response?.status;
+                            const permanent = st === 400 || st === 403 || st === 404;
+                            if (!permanent && op.retryCount < 5) {
+                                remainingNoteQueue.push({ ...op, retryCount: op.retryCount + 1 });
+                            }
+                        }
+                    }
+                    await AsyncStorage.setItem(NOTE_SYNC_QUEUE_KEY, JSON.stringify(remainingNoteQueue));
                 }
+
                 return { synced: syncedCount, failed: failedCount, deadLettered: newDeadCount };
             } catch (error) {
                 console.error('[OfflineStorageService] Sync queue processing error:', error);

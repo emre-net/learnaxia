@@ -28,24 +28,28 @@ export async function DELETE(req: Request) {
             return NextResponse.json({ message: 'Hesap zaten silinmiş.' }, { status: 400 });
         }
 
-        // Soft delete
-        await prisma.user.update({
-            where: { id: userId },
-            data: {
-                status: 'DELETED',
-                deletedAt: new Date(),
-                email: `deleted_${userId}@learnaxia.deleted`,
-                name: 'Silinmiş Kullanıcı',
-                handle: null,
-                image: null,
-            }
-        });
-
-        // Tüm mobile token'ları iptal et
-        await prisma.mobileRefreshToken.updateMany({
-            where: { userId },
-            data: { revokedAt: new Date() }
-        });
+        // Soft delete + OAuth Account bağlantılarını ve aktif oturumları atomik olarak iptal et
+        await prisma.$transaction([
+            prisma.account.deleteMany({ where: { userId } }),
+            prisma.session.deleteMany({ where: { userId } }),
+            prisma.mobileRefreshToken.updateMany({
+                where: { userId, revokedAt: null },
+                data: { revokedAt: new Date() }
+            }),
+            prisma.user.update({
+                where: { id: userId },
+                data: {
+                    status: 'DELETED',
+                    deletedAt: new Date(),
+                    email: `deleted_${userId}@learnaxia.deleted`,
+                    name: 'Silinmiş Kullanıcı',
+                    handle: null,
+                    image: null,
+                    password: null,
+                    sessionVersion: { increment: 1 },
+                }
+            }),
+        ]);
 
         return NextResponse.json({
             ok: true,

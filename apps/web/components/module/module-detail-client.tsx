@@ -1,13 +1,13 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { getStudyDictionary } from "@/lib/i18n/dictionaries";
 import { useSettingsStore } from "@/stores/settings-store";
 import { Card } from "@/components/ui/card";
-import { ChevronLeft, Play, Plus, Edit, MoreVertical, Layers, ArrowRight, Copy, RotateCw, Clock, Bookmark } from "lucide-react";
+import { ChevronLeft, Play, Plus, Edit, MoreVertical, Layers, ArrowRight, Copy, RotateCw, Clock, Bookmark, Sparkles, AlertTriangle, CheckSquare } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ItemEditorSheet } from "@/components/create/item-editor-sheet";
 import { useState } from "react";
@@ -16,6 +16,7 @@ import { useSession } from "next-auth/react";
 import { useToast } from "@/components/ui/use-toast";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Trash2 } from "lucide-react";
+import { resolveTrueFalseAnswer } from "@learnaxia/shared";
 
 import { TypeIcon } from "@/components/shared/type-icon";
 import { VisibilityBadge } from "@/components/shared/visibility-badge";
@@ -38,6 +39,7 @@ type ModuleDetail = {
 
 export function ModuleDetailClient({ moduleId }: { moduleId: string }) {
     const router = useRouter();
+    const queryClient = useQueryClient();
     const { toast } = useToast();
     const [isSheetOpen, setIsSheetOpen] = useState(false);
     const [editingItem, setEditingItem] = useState<any>(null);
@@ -55,14 +57,16 @@ export function ModuleDetailClient({ moduleId }: { moduleId: string }) {
     });
 
     const { data: session } = useSession();
+    const [isSavingLibrary, setIsSavingLibrary] = useState(false);
     const [isForking, setIsForking] = useState(false);
+    const [isDeletingModule, setIsDeletingModule] = useState(false);
 
     const isOwner = session?.user?.id === module?.ownerId;
     const canSave = !isOwner && !module?.isInLibrary;
 
-    const handleFork = async () => {
+    const handleSaveToLibrary = async () => {
         if (!session) return;
-        setIsForking(true);
+        setIsSavingLibrary(true);
         try {
             const res = await fetch(`/api/modules/${moduleId}/save`, {
                 method: 'POST',
@@ -70,9 +74,10 @@ export function ModuleDetailClient({ moduleId }: { moduleId: string }) {
 
             if (!res.ok) throw new Error("Kütüphaneye ekleme başarısız");
 
+            queryClient.invalidateQueries({ queryKey: ['library-modules'] });
             toast({
                 title: "Başarılı",
-                description: "Modül kütüphanenize eklendi! Düzenleme yaparak kendi kopyanızı oluşturabilirsiniz.",
+                description: "Modül kütüphanenize eklendi!",
             });
             await refetch();
         } catch (error) {
@@ -83,7 +88,54 @@ export function ModuleDetailClient({ moduleId }: { moduleId: string }) {
                 variant: "destructive",
             });
         } finally {
+            setIsSavingLibrary(false);
+        }
+    };
+
+    const handleForkModule = async () => {
+        if (!session || isOwner) return;
+        setIsForking(true);
+        try {
+            const res = await fetch(`/api/modules/${moduleId}/fork`, {
+                method: 'POST',
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Modül kopyalanamadı");
+
+            queryClient.invalidateQueries({ queryKey: ['library-modules'] });
+            toast({
+                title: "Modül Kopyalandı",
+                description: "Kendi düzenlenebilir kopyanız kitaplığınıza eklendi.",
+            });
+            router.push(`/dashboard/modules/${data.id}`);
+        } catch (error) {
+            toast({
+                title: "Hata",
+                description: error instanceof Error ? error.message : "Modül kopyalanamadı.",
+                variant: "destructive",
+            });
+        } finally {
             setIsForking(false);
+        }
+    };
+
+    const handleDeleteModule = async () => {
+        if (!isOwner || isDeletingModule) return;
+        if (!confirm("Bu modülü arşivleyip kitaplığınızdan kaldırmak istediğinize emin misiniz?")) return;
+        setIsDeletingModule(true);
+        try {
+            const res = await fetch(`/api/modules/${moduleId}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error("Modül silinemedi");
+            await queryClient.invalidateQueries({ queryKey: ['library-modules'] });
+            toast({ title: "Başarılı", description: "Modül kaldırıldı." });
+            router.push('/dashboard/library');
+        } catch (error) {
+            toast({
+                title: "Hata",
+                description: error instanceof Error ? error.message : "Modül silinemedi.",
+                variant: "destructive",
+            });
+            setIsDeletingModule(false);
         }
     };
 
@@ -216,28 +268,85 @@ export function ModuleDetailClient({ moduleId }: { moduleId: string }) {
                         </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row lg:flex-row items-stretch sm:items-center gap-3 pt-6 lg:pt-0">
-                        {canSave && module.isForkable && (
-                            <Button variant="secondary" onClick={handleFork} disabled={isForking} className="h-11 md:h-12 px-5 md:px-6 rounded-2xl font-bold bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 transition-all active:scale-95 shadow-sm">
-                                {isForking ? <RotateCw className="mr-2 h-4 w-4 animate-spin" /> : <Bookmark className="mr-2 h-4 w-4" />}
+                    <div className="flex flex-wrap items-center gap-3 pt-6 lg:pt-0">
+                        {canSave && (
+                            <Button variant="secondary" onClick={handleSaveToLibrary} disabled={isSavingLibrary} className="h-11 md:h-12 px-5 rounded-2xl font-bold bg-zinc-800 hover:bg-zinc-700 text-zinc-100 transition-all active:scale-95 shadow-sm">
+                                {isSavingLibrary ? <RotateCw className="mr-2 h-4 w-4 animate-spin" /> : <Bookmark className="mr-2 h-4 w-4" />}
                                 Kitaplığa Ekle
                             </Button>
                         )}
 
-                        {isOwner && (
-                            <Button variant="outline" onClick={() => {
-                                setEditingItem(null);
-                                setIsSheetOpen(true);
-                            }} className="h-11 md:h-12 px-5 md:px-6 rounded-2xl font-bold border-2 hover:bg-zinc-50 dark:hover:bg-white/5 transition-all shadow-sm">
-                                <Plus className="mr-2 h-4 w-4" /> Öğe Ekle
+                        {!isOwner && module.isForkable && (
+                            <Button variant="outline" onClick={handleForkModule} disabled={isForking} className="h-11 md:h-12 px-5 rounded-2xl font-bold border-zinc-700 hover:bg-white/5 transition-all">
+                                {isForking ? <RotateCw className="mr-2 h-4 w-4 animate-spin" /> : <Copy className="mr-2 h-4 w-4" />}
+                                Özelleştir
                             </Button>
                         )}
 
-                        <Button size="lg" className="h-11 md:h-12 px-7 md:px-8 rounded-2xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-xl shadow-blue-500/20 transition-all active:scale-95 flex-1 sm:flex-none justify-center" asChild>
-                            <Link href={`/study/${module.id}`}>
-                                <Play className="mr-2 h-5 w-5 fill-current" /> Çalışmaya Başla
-                            </Link>
-                        </Button>
+                        {isOwner && (
+                            <>
+                                <Button variant="outline" onClick={() => {
+                                    setEditingItem(null);
+                                    setIsSheetOpen(true);
+                                }} className="h-11 md:h-12 px-5 rounded-2xl font-bold border-2 hover:bg-white/5 transition-all shadow-sm">
+                                    <Plus className="mr-2 h-4 w-4" /> Öğe Ekle
+                                </Button>
+
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="outline" size="icon" className="h-11 w-11 md:h-12 md:w-12 rounded-2xl border-zinc-700 hover:bg-white/5" aria-label="Modül işlemleri">
+                                            <MoreVertical className="h-5 w-5" />
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="w-48 bg-[#18181b] border-zinc-800 text-zinc-100">
+                                        <DropdownMenuItem asChild>
+                                            <Link href={`/dashboard/create/manual?edit=${module.id}`} className="cursor-pointer">
+                                                <Edit className="mr-2 h-4 w-4" /> Modülü Düzenle
+                                            </Link>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                            onClick={handleDeleteModule}
+                                            disabled={isDeletingModule}
+                                            className="text-rose-400 focus:text-rose-300 cursor-pointer"
+                                        >
+                                            <Trash2 className="mr-2 h-4 w-4" /> Modülü Sil
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            </>
+                        )}
+
+                        <div className="flex items-center gap-1.5 flex-1 sm:flex-none">
+                            <Button size="lg" className="h-11 md:h-12 px-6 md:px-7 rounded-2xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-xl shadow-blue-500/20 transition-all active:scale-95 flex-1 sm:flex-none justify-center" asChild>
+                                <Link href={`/study/${module.id}`}>
+                                    <Play className="mr-2 h-5 w-5 fill-current" /> Çalışmaya Başla
+                                </Link>
+                            </Button>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="outline" size="icon" className="h-11 w-11 md:h-12 md:w-12 rounded-2xl border-zinc-700 bg-[#18181b] hover:bg-zinc-800" title="Çalışma Modları">
+                                        <Sparkles className="h-4 w-4 text-sky-400" />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-52 bg-[#18181b] border-zinc-800 text-zinc-100">
+                                    <DropdownMenuItem asChild>
+                                        <Link href={`/study/${module.id}?mode=SM2`} className="cursor-pointer">
+                                            <Clock className="mr-2 h-4 w-4 text-sky-400" /> SM-2 Tekrar Modu
+                                        </Link>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                        <Link href={`/study/${module.id}?mode=QUIZ`} className="cursor-pointer">
+                                            <CheckSquare className="mr-2 h-4 w-4 text-purple-400" /> Quiz / Test Modu
+                                        </Link>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                        <Link href={`/study/${module.id}?mode=WRONG_ONLY`} className="cursor-pointer">
+                                            <AlertTriangle className="mr-2 h-4 w-4 text-amber-400" /> Sadece Yanlışlarım
+                                        </Link>
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -313,10 +422,10 @@ export function ModuleDetailClient({ moduleId }: { moduleId: string }) {
                                         <ArrowRight className="h-4 w-4 text-sky-400 shrink-0" />
                                         <span className="line-clamp-2 sm:line-clamp-1 break-words">
                                             {item.type === 'TRUE_FALSE'
-                                                ? ((item.content?.isTrue === true || String(item.content?.answer ?? item.content?.correctAnswer).toLowerCase() === 'true') ? 'Doğru' : 'Yanlış')
+                                                ? (resolveTrueFalseAnswer(item.content || {}) ? 'Doğru' : 'Yanlış')
                                                 : item.type === 'GAP'
                                                 ? ((Array.isArray(item.content?.answers) && item.content.answers.length > 0) ? item.content.answers.join(', ') : (item.content?.answer || 'Boşluk'))
-                                                : (item.content?.answer || item.content?.back || (item.type === 'MC' ? 'Seçenekler' : 'İçerik'))}
+                                                : (item.content?.answer || item.content?.correctAnswer || item.content?.back || (item.type === 'MC' ? 'Seçenekler' : 'İçerik'))}
                                         </span>
                                     </div>
                                 </div>

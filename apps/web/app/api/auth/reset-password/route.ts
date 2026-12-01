@@ -2,10 +2,24 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { ResetPasswordSchema } from "@learnaxia/shared";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { z } from "zod";
 
 export async function POST(req: Request) {
     try {
+        const ip = getClientIp(req);
+        const ipLimit = await checkRateLimit({
+            key: `reset-pw:${ip}`,
+            limit: 10,
+            windowMs: 15 * 60 * 1000,
+        });
+        if (!ipLimit.allowed) {
+            return NextResponse.json(
+                { error: "Çok fazla şifre sıfırlama denemesi. Lütfen 15 dakika sonra tekrar deneyin." },
+                { status: 429 }
+            );
+        }
+
         const body = await req.json();
         const { token, password } = ResetPasswordSchema.parse(body);
 

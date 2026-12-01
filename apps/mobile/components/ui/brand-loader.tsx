@@ -90,7 +90,6 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
     fontSize: 13,
     fontWeight: '600',
-    letterSpacing: 2,
-    textTransform: 'uppercase',
+    letterSpacing: 1,
   },
 });

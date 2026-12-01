@@ -78,9 +78,15 @@ export default function NewNoteScreen() {
                 updatedAt: new Date().toISOString(),
                 userId: user?.id,
             });
+            await OfflineStorageService.queueNoteUpsert({
+                tempId: localId,
+                title: noteTitle,
+                content: finalContent,
+                visibility,
+            });
             Alert.alert(
                 'Çevrimdışı Kaydedildi',
-                'İnternet bağlantısı kurulamadığı için not cihazınıza kaydedildi.',
+                'İnternet bağlantısı kurulamadığı için not cihazınıza kaydedildi ve bağlantı geldiğinde otomatik eşitlenecek.',
                 [{ text: 'Tamam', onPress: () => router.back() }]
             );
             setSaving(false);

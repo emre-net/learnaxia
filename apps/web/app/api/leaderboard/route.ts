@@ -136,6 +136,7 @@ export async function GET(req: Request) {
                     tier: {
                         key: tier.key,
                         label: tier.label,
+                        labelEn: tier.labelEn,
                         emoji: tier.emoji,
                         color: tier.color,
                     },
@@ -160,7 +161,7 @@ export async function GET(req: Request) {
                     handle: me?.handle ?? null,
                     image: me?.image ?? null,
                     momentum: myScore,
-                    tier: { key: myTier.key, label: myTier.label, emoji: myTier.emoji, color: myTier.color },
+                    tier: { key: myTier.key, label: myTier.label, labelEn: myTier.labelEn, emoji: myTier.emoji, color: myTier.color },
                     isCurrentUser: true,
                 };
             }
@@ -174,11 +175,6 @@ export async function GET(req: Request) {
         });
     } catch (error) {
         console.error("[GET /api/leaderboard]", error);
-        return NextResponse.json({
-            period: 'monthly',
-            entries: [],
-            myEntry: null,
-            total: 0,
-        });
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }

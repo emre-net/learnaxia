@@ -28,11 +28,19 @@ export function StudyHeader() {
     if (!items.length) return null;
 
     const isGuestSession = isGuest || sessionId?.startsWith('guest_') || moduleId === 'tutorial';
+    const isCollectionMode = typeof moduleId === 'string' && moduleId.startsWith('COLLECTION:');
+    const collectionId = isCollectionMode ? moduleId.slice('COLLECTION:'.length) : null;
+    const activeItemModuleId = (items[currentIndex] as { moduleId?: string } | undefined)?.moduleId;
+    const notesModuleId =
+        activeItemModuleId ||
+        (moduleId && moduleId !== 'DAILY_MIXED' && !isCollectionMode ? moduleId : '');
     const progressValue = ((currentIndex) / items.length) * 100;
 
     const handleExit = () => {
         if (isGuestSession) {
             router.push('/');
+        } else if (isCollectionMode && collectionId) {
+            router.push(`/dashboard/collections/${collectionId}`);
         } else if (moduleId === 'DAILY_MIXED') {
             router.push('/dashboard');
         } else {
@@ -83,10 +91,10 @@ export function StudyHeader() {
             <div className="flex gap-4 text-sm font-medium items-center">
                 <span className="text-green-500">{correctCount}</span>
                 <span className="text-red-500">{wrongCount}</span>
-                {!isGuestSession && (
+                {!isGuestSession && notesModuleId && (
                     <>
                         <div className="h-4 w-[1px] bg-border mx-2" />
-                        <NotesSidebar moduleId={moduleId || ""} itemId={items[currentIndex]?.id || undefined} />
+                        <NotesSidebar moduleId={notesModuleId} itemId={items[currentIndex]?.id || undefined} />
                     </>
                 )}
             </div>

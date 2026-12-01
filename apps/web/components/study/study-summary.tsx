@@ -28,8 +28,23 @@ export function StudySummary() {
     const total = correctCount + wrongCount;
     const accuracy = total > 0 ? Math.round((correctCount / total) * 100) : 0;
     const isDailyMixed = moduleId === 'DAILY_MIXED';
-    const wrongRetryHref = isDailyMixed ? '/study/daily' : `/study/${moduleId}?mode=WRONG_ONLY`;
-    const backHref = isDailyMixed ? '/dashboard' : `/dashboard/modules/${moduleId}`;
+    const isCollectionMode = typeof moduleId === 'string' && moduleId.startsWith('COLLECTION:');
+    const collectionId = isCollectionMode ? moduleId.slice('COLLECTION:'.length) : null;
+    const wrongRetryHref = isCollectionMode && collectionId
+        ? `/study/daily?collectionId=${collectionId}`
+        : isDailyMixed
+            ? '/study/daily'
+            : `/study/${moduleId}?mode=WRONG_ONLY`;
+    const backHref = isCollectionMode && collectionId
+        ? `/dashboard/collections/${collectionId}`
+        : isDailyMixed
+            ? '/dashboard'
+            : `/dashboard/modules/${moduleId}`;
+    const backLabel = isCollectionMode
+        ? (language === 'en' ? 'Back to Collection' : 'Koleksiyona Dön')
+        : isDailyMixed
+            ? (language === 'en' ? 'Back to Dashboard' : 'Ana Sayfaya Dön')
+            : dict.backToModule;
 
     return (
         <div className="min-h-screen flex items-center justify-center p-4 bg-[#09090b]">
@@ -132,21 +147,30 @@ export function StudySummary() {
                         </div>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-2 gap-4 w-full mt-2">
-                        <Button variant="outline" className="h-12 rounded-xl" onClick={() => window.location.reload()}>
-                            <RotateCcw className="mr-2 h-4 w-4" /> {dict.studyAgain}
-                        </Button>
-
-                        {wrongCount > 0 ? (
-                            <Button className="h-12 bg-amber-600 hover:bg-amber-500 text-zinc-950 font-semibold rounded-xl" asChild onClick={endSession}>
-                                <Link href={wrongRetryHref}>
-                                    <AlertTriangle className="mr-2 h-4 w-4" /> {dict.reviewWrong.replace('{count}', wrongCount.toString())}
-                                </Link>
+                    <div className="flex flex-col gap-3 w-full mt-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+                            <Button variant="outline" className="h-12 rounded-xl" onClick={() => window.location.reload()}>
+                                <RotateCcw className="mr-2 h-4 w-4" /> {dict.studyAgain}
                             </Button>
-                        ) : (
-                            <Button className="h-12 rounded-xl bg-sky-500 hover:bg-sky-400 text-zinc-950 font-semibold" asChild onClick={endSession}>
+
+                            {wrongCount > 0 ? (
+                                <Button className="h-12 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold rounded-xl" asChild onClick={endSession}>
+                                    <Link href={wrongRetryHref}>
+                                        <AlertTriangle className="mr-2 h-4 w-4" /> {dict.reviewWrong.replace('{count}', wrongCount.toString())}
+                                    </Link>
+                                </Button>
+                            ) : (
+                                <Button className="h-12 rounded-xl bg-sky-500 hover:bg-sky-400 text-zinc-950 font-semibold" asChild onClick={endSession}>
+                                    <Link href={backHref}>
+                                        <Home className="mr-2 h-4 w-4" /> {backLabel}
+                                    </Link>
+                                </Button>
+                            )}
+                        </div>
+                        {wrongCount > 0 && (
+                            <Button variant="ghost" className="h-11 rounded-xl text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800/60" asChild onClick={endSession}>
                                 <Link href={backHref}>
-                                    <Home className="mr-2 h-4 w-4" /> {moduleId === 'DAILY_MIXED' ? 'Ana Sayfaya Dön' : dict.backToModule}
+                                    <Home className="mr-2 h-4 w-4" /> {backLabel}
                                 </Link>
                             </Button>
                         )}

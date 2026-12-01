@@ -22,7 +22,8 @@ export function SystemPreferences({
     soundEnabled,
     onSoundEnabledChange
 }: SystemPreferencesProps) {
-    const { t } = useTranslation();
+    const { t, language: activeLang } = useTranslation();
+    const isTr = activeLang === "tr";
     const { toast } = useToast();
     const showStudyTimer = useSettingsStore(s => s.showStudyTimer);
     const setShowStudyTimer = useSettingsStore(s => s.setShowStudyTimer);
@@ -30,6 +31,7 @@ export function SystemPreferences({
     const [emailNotifications, setEmailNotifications] = useState(true);
     const [inAppNotifications, setInAppNotifications] = useState(true);
     const [moduleNotifications, setModuleNotifications] = useState(true);
+    const [profilePrivate, setProfilePrivate] = useState(false);
 
     useEffect(() => {
         let active = true;
@@ -40,6 +42,7 @@ export function SystemPreferences({
                 if (typeof data.emailNotifications === "boolean") setEmailNotifications(data.emailNotifications);
                 if (typeof data.inAppNotifications === "boolean") setInAppNotifications(data.inAppNotifications);
                 if (typeof data.moduleNotifications === "boolean") setModuleNotifications(data.moduleNotifications);
+                if (typeof data.profilePrivate === "boolean") setProfilePrivate(data.profilePrivate);
                 if (typeof data.soundEnabled === "boolean") onSoundEnabledChange(data.soundEnabled);
                 if (typeof data.showStudyTimer === "boolean") setShowStudyTimer(data.showStudyTimer);
             })
@@ -147,6 +150,26 @@ export function SystemPreferences({
                             onCheckedChange={(val) => {
                                 setModuleNotifications(val);
                                 persistSetting({ moduleNotifications: val });
+                            }}
+                        />
+                    </div>
+
+                    <div className="flex items-center justify-between p-4 border border-white/[0.08] rounded-xl bg-[#18181b]/70">
+                        <div className="space-y-0.5 pr-4">
+                            <Label className="text-sm font-medium text-zinc-100">
+                                {isTr ? "Gizli Profil (Liderboard)" : "Private Profile (Leaderboard)"}
+                            </Label>
+                            <p className="text-xs text-zinc-400">
+                                {isTr
+                                    ? "Liderboard sıralamasında adını ve kullanıcı adını gizle."
+                                    : "Hide your name and handle on the public leaderboard."}
+                            </p>
+                        </div>
+                        <Switch
+                            checked={profilePrivate}
+                            onCheckedChange={(val) => {
+                                setProfilePrivate(val);
+                                persistSetting({ profilePrivate: val });
                             }}
                         />
                     </div>

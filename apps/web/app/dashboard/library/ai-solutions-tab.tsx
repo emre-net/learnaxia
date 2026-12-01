@@ -29,6 +29,7 @@ export function AiSolutionsTab({
     const [deletingId, setDeletingId] = useState<string | null>(null);
 
     const handleDelete = async (id: string) => {
+        if (!confirm("Bu AI çözümünü kalıcı olarak silmek istediğinize emin misiniz?")) return;
         setDeletingId(id);
         try {
             const res = await fetch(`/api/solved-questions/${id}`, { method: "DELETE" });

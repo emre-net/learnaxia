@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, RefreshControl, AppState, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, RefreshControl, AppState, StyleSheet, Modal } from 'react-native';
 import { Screen } from '@/components/ui/screen';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
@@ -7,7 +7,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { TAB_SCREEN_CONTENT_BOTTOM } from '@/constants/layout';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { t } from '@learnaxia/shared';
+import { t, getTierLabel } from '@learnaxia/shared';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/hooks/use-language';
 import api from '@/lib/api';
@@ -23,6 +23,15 @@ interface RecentModule {
   itemCount?: number;
 }
 
+interface NotificationItem {
+  id: string;
+  type: 'DUE_REVIEW' | 'TOKEN_ALERT' | 'SYSTEM';
+  title: string;
+  body: string;
+  href: string;
+  priority: 'high' | 'normal';
+}
+
 export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuth();
@@ -31,20 +40,26 @@ export default function HomeScreen() {
   const [recentModules, setRecentModules] = useState<RecentModule[]>([]);
   const [scoreData, setScoreData] = useState<any>(null);
   const [journeys, setJourneys] = useState<{ id: string; title: string; _count: { slides: number } }[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [notifModalVisible, setNotifModalVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchDashboardData = useCallback(async () => {
     try {
-      const [recentRes, scoreRes, journeysRes] = await Promise.all([
+      const [recentRes, scoreRes, journeysRes, notifRes] = await Promise.all([
         api.get('/mobile/library/recent').catch(() => ({ data: { modules: [] } })),
         api.get('/scores/me').catch(() => ({ data: null })),
         api.get('/mobile/journeys').catch(() => ({ data: { journeys: [] } })),
+        api.get('/notifications').catch(() => ({ data: { enabled: true, notifications: [] } })),
       ]);
 
       setScoreData(scoreRes.data || null);
       setRecentModules(recentRes.data?.modules || []);
       setJourneys(journeysRes.data?.journeys || []);
+      setNotificationsEnabled(notifRes.data?.enabled !== false);
+      setNotifications(Array.isArray(notifRes.data?.notifications) ? notifRes.data.notifications : []);
     } catch (error) {
       if (__DEV__) console.error('[HomeScreen] Error fetching dashboard data:', error);
     } finally {
@@ -110,16 +125,31 @@ export default function HomeScreen() {
             </Text>
           </View>
 
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push('/(tabs)/profile' as any);
-            }}
-            style={styles.avatarButton}
-          >
-            <Text style={styles.avatarText}>{initials}</Text>
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setNotifModalVisible(true);
+              }}
+              style={styles.bellButton}
+              accessibilityLabel={isTr ? 'Bildirimler' : 'Notifications'}
+            >
+              <Ionicons name="notifications-outline" size={20} color="#F4F4F5" />
+              {notificationsEnabled && notifications.length > 0 && <View style={styles.bellDot} />}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.push('/(tabs)/profile' as any);
+              }}
+              style={styles.avatarButton}
+            >
+              <Text style={styles.avatarText}>{initials}</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* 2. Hızlı Keşif Balonları (Web ile %100 ortak aksiyon şeridi) */}
@@ -287,7 +317,7 @@ export default function HomeScreen() {
               <View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Text style={styles.momentumTierTitle}>
-                    {scoreData.tier.thisMonth.label} {isTr ? 'Ligi' : 'League'}
+                    {getTierLabel(scoreData.tier.thisMonth, language)} {isTr ? 'Ligi' : 'League'}
                   </Text>
                   <View style={styles.momentumPointsPill}>
                     <Text style={styles.momentumPointsText}>
@@ -399,6 +429,95 @@ export default function HomeScreen() {
           </View>
         )}
       </ScrollView>
+
+      <Modal
+        visible={notifModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setNotifModalVisible(false)}
+      >
+        <View style={styles.notifOverlay}>
+          <Animated.View entering={FadeInDown.duration(200)} style={styles.notifSheet}>
+            <View style={styles.notifHeader}>
+              <Text style={styles.notifTitle}>{isTr ? 'Bildirimler' : 'Notifications'}</Text>
+              <TouchableOpacity
+                onPress={() => setNotifModalVisible(false)}
+                style={styles.notifCloseBtn}
+              >
+                <Ionicons name="close" size={20} color="#A1A1AA" />
+              </TouchableOpacity>
+            </View>
+
+            {!notificationsEnabled ? (
+              <View style={styles.notifEmpty}>
+                <Ionicons name="notifications-off-outline" size={28} color="#71717A" />
+                <Text style={styles.notifEmptyTitle}>
+                  {isTr ? 'Bildirimler Kapalı' : 'Notifications Disabled'}
+                </Text>
+                <Text style={styles.notifEmptyDesc}>
+                  {isTr
+                    ? 'Profil > Ayarlar bölümünden uygulama içi bildirimleri açabilirsiniz.'
+                    : 'You can enable in-app notifications in Profile Settings.'}
+                </Text>
+                <TouchableOpacity
+                  style={styles.notifActionBtn}
+                  onPress={() => {
+                    setNotifModalVisible(false);
+                    router.push('/(tabs)/profile' as any);
+                  }}
+                >
+                  <Text style={styles.notifActionBtnText}>
+                    {isTr ? 'Ayarları Aç' : 'Open Settings'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : notifications.length === 0 ? (
+              <View style={styles.notifEmpty}>
+                <Ionicons name="checkmark-circle-outline" size={30} color="#10B981" />
+                <Text style={styles.notifEmptyTitle}>
+                  {isTr ? 'Her şey güncel' : 'All caught up'}
+                </Text>
+                <Text style={styles.notifEmptyDesc}>
+                  {isTr
+                    ? 'Bugün için bekleyen tekrar veya uyarı yok.'
+                    : 'No pending reviews or alerts today.'}
+                </Text>
+              </View>
+            ) : (
+              <View style={{ gap: 10 }}>
+                {notifications.map((item) => (
+                  <TouchableOpacity
+                    key={item.id}
+                    activeOpacity={0.75}
+                    style={styles.notifItem}
+                    onPress={() => {
+                      setNotifModalVisible(false);
+                      if (item.href === '/study/daily') {
+                        router.push('/study/daily');
+                      } else if (item.href?.includes('settings')) {
+                        router.push('/(tabs)/profile' as any);
+                      }
+                    }}
+                  >
+                    <View style={styles.notifItemIcon}>
+                      <Ionicons
+                        name={item.type === 'TOKEN_ALERT' ? 'flash' : 'book-outline'}
+                        size={18}
+                        color={item.type === 'TOKEN_ALERT' ? '#F59E0B' : '#38BDF8'}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.notifItemTitle}>{item.title}</Text>
+                      <Text style={styles.notifItemBody}>{item.body}</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color="#71717A" />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </Animated.View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -439,6 +558,33 @@ const styles = StyleSheet.create({
     color: '#F4F4F5',
     letterSpacing: -0.3,
   },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  bellButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#18181B',
+    borderWidth: 1,
+    borderColor: '#27272A',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  bellDot: {
+    position: 'absolute',
+    top: 10,
+    right: 11,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#38BDF8',
+    borderWidth: 1.5,
+    borderColor: '#18181B',
+  },
   avatarButton: {
     width: 44,
     height: 44,
@@ -448,6 +594,98 @@ const styles = StyleSheet.create({
     borderColor: '#27272A',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  notifOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(9, 9, 11, 0.8)',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  notifSheet: {
+    backgroundColor: '#121215',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#27272A',
+    padding: 20,
+    maxHeight: '75%',
+  },
+  notifHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  notifTitle: {
+    color: '#F4F4F5',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  notifCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#18181B',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notifEmpty: {
+    alignItems: 'center',
+    paddingVertical: 20,
+    gap: 8,
+  },
+  notifEmptyTitle: {
+    color: '#F4F4F5',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  notifEmptyDesc: {
+    color: '#A1A1AA',
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+  notifActionBtn: {
+    marginTop: 8,
+    backgroundColor: '#38BDF8',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  notifActionBtnText: {
+    color: '#09090B',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  notifItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#18181B',
+    borderWidth: 1,
+    borderColor: '#27272A',
+    borderRadius: 14,
+    padding: 12,
+  },
+  notifItemIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#121215',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#27272A',
+  },
+  notifItemTitle: {
+    color: '#F4F4F5',
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  notifItemBody: {
+    color: '#A1A1AA',
+    fontSize: 12,
+    lineHeight: 17,
   },
   avatarText: {
     color: '#F4F4F5',

@@ -335,8 +335,8 @@ model UserModuleLibrary {
   moduleId          String
   role              String
   lastInteractionAt DateTime @default(now())
-  module            Module   @relation(fields: [moduleId], references: [id])
-  user              User     @relation(fields: [userId], references: [id])
+  module            Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, moduleId])
 }
@@ -346,8 +346,8 @@ model UserCollectionLibrary {
   collectionId      String
   role              String
   lastInteractionAt DateTime   @default(now())
-  collection        Collection @relation(fields: [collectionId], references: [id])
-  user              User       @relation(fields: [userId], references: [id])
+  collection        Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  user              User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, collectionId])
 }
@@ -358,7 +358,7 @@ model UserContentAccess {
   resourceType String
   accessLevel  String
   grantedAt    DateTime @default(now())
-  user         User     @relation(fields: [userId], references: [id])
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, resourceId])
 }
@@ -369,8 +369,8 @@ model LearningSession {
   moduleId     String
   startedAt    DateTime      @default(now())
   itemSessions ItemSession[]
-  module       Module        @relation(fields: [moduleId], references: [id])
-  user         User          @relation(fields: [userId], references: [id])
+  module       Module        @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, moduleId])
   @@index([userId, startedAt])
@@ -397,8 +397,8 @@ model UserQuestionOverride {
   userId     String
   questionId String
   action     String
-  item       Item   @relation(fields: [questionId], references: [id])
-  user       User   @relation(fields: [userId], references: [id])
+  item       Item   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, questionId])
 }
@@ -412,7 +412,7 @@ model DailyMetrics {
 model UserRetention {
   userId      String
   cohortMonth DateTime
-  user        User     @relation(fields: [userId], references: [id])
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, cohortMonth])
 }
@@ -565,7 +565,7 @@ model UserScore {
   qualityMultiplier   Float   @default(1.0)
   consistencyCoef     Float   @default(1.0)
   finalScore          Float   @default(0)
-  tier                String  @default("seed") // seed|sprout|sapling|oak|peak|apex
+  tier                String  @default("bronze") // bronze|silver|gold|platinum|diamond
 
   calculatedAt        DateTime?
   createdAt           DateTime @default(now())

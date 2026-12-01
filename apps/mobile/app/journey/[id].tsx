@@ -70,14 +70,14 @@ export default function JourneyPlayerScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const router = useRouter();
     const { language } = useLanguage();
-    const { refreshWallet } = useTokenWallet();
+    const { refreshWallet, handleAiError } = useTokenWallet();
     const [journey, setJourney] = useState<Journey | null>(null);
     const [isOwner, setIsOwner] = useState(false);
     const [loading, setLoading] = useState(true);
     const [fetchError, setFetchError] = useState(false);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [generatingSlide, setGeneratingSlide] = useState(false);
-    const [slideGenError, setSlideGenError] = useState(false);
+    const [slideGenError, setSlideGenError] = useState<'NONE' | 'TOKEN' | 'NETWORK'>('NONE');
     const [retryTrigger, setRetryTrigger] = useState(0);
     const [slideDirection, setSlideDirection] = useState<1 | -1>(1);
 
@@ -126,7 +126,7 @@ export default function JourneyPlayerScreen() {
 
         const generateNext = async () => {
             setGeneratingSlide(true);
-            setSlideGenError(false);
+            setSlideGenError('NONE');
             try {
                 const res = await api.post('/ai/learning-path/generate-slide', {
                     journeyId: journey.id,
@@ -147,8 +147,16 @@ export default function JourneyPlayerScreen() {
                             : prev
                     );
                 }
-            } catch {
-                if (isMounted) setSlideGenError(true);
+            } catch (err: any) {
+                if (isMounted) {
+                    const status = err?.response?.status;
+                    if (status === 402) {
+                        setSlideGenError('TOKEN');
+                        handleAiError(err, language === 'en' ? 'Insufficient AI tokens.' : 'Yetersiz AI jetonu.');
+                    } else {
+                        setSlideGenError('NETWORK');
+                    }
+                }
             } finally {
                 if (isMounted) setGeneratingSlide(false);
             }
@@ -165,17 +173,25 @@ export default function JourneyPlayerScreen() {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         if (!journey) return;
 
+        const totalExpected = journey.syllabus?.length || journey.slides.length;
         const nextIdx = currentIndex < journey.slides.length - 1 ? currentIndex + 1 : currentIndex;
         api.post(`/mobile/journeys/${id}/progress`, { slideIndex: nextIdx }).catch(() => {});
 
         if (currentIndex < journey.slides.length - 1) {
             setSlideDirection(1);
             setCurrentIndex(nextIdx);
-        } else {
+        } else if (journey.slides.length >= totalExpected) {
             api.post(`/mobile/journeys/${id}/complete`).catch(() => {});
             router.back();
+        } else {
+            Alert.alert(
+                language === 'en' ? 'Slide Still Generating' : 'Slayt Hazırlanıyor',
+                language === 'en'
+                    ? 'The next slide is being prepared. Please wait a moment.'
+                    : 'Sıradaki slayt yapay zeka tarafından hazırlanıyor. Lütfen kısa bir süre bekleyin.'
+            );
         }
-    }, [currentIndex, journey, router, id]);
+    }, [currentIndex, journey, router, id, language]);
 
     const prevSlide = useCallback(() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -218,26 +234,45 @@ export default function JourneyPlayerScreen() {
     }
 
     if (!fetchError && journey && (!journey.slides || journey.slides.length === 0) && (journey.syllabus?.length || 0) > 0) {
+        const isTokenErr = slideGenError === 'TOKEN';
         return (
             <Screen style={styles.centered}>
-                {slideGenError ? (
+                {slideGenError !== 'NONE' ? (
                     <>
-                        <Ionicons name="alert-circle-outline" size={44} color="#F59E0B" style={{ marginBottom: 12 }} />
-                        <Text style={styles.errorTitle}>İlk Slayt Üretilemedi</Text>
-                        <Text style={styles.errorDesc}>Bağlantı kesintisi yaşanmış olabilir.</Text>
+                        <Ionicons name={isTokenErr ? 'flash-outline' : 'alert-circle-outline'} size={44} color="#F59E0B" style={{ marginBottom: 12 }} />
+                        <Text style={styles.errorTitle}>
+                            {isTokenErr
+                                ? (language === 'en' ? 'Insufficient AI Tokens' : 'Yetersiz AI Jetonu')
+                                : (language === 'en' ? 'Could Not Generate First Slide' : 'İlk Slayt Üretilemedi')}
+                        </Text>
+                        <Text style={styles.errorDesc}>
+                            {isTokenErr
+                                ? (language === 'en'
+                                    ? 'Watch a short rewarded ad on your profile to get +20 AI tokens.'
+                                    : 'Profilinden kısa bir ödüllü reklam izleyerek +20 AI jetonu kazanabilirsin.')
+                                : (language === 'en'
+                                    ? 'A connection interruption may have occurred.'
+                                    : 'Bağlantı kesintisi yaşanmış olabilir.')}
+                        </Text>
                         <TouchableOpacity
                             onPress={() => setRetryTrigger((c) => c + 1)}
-                            style={[styles.backButton, { borderColor: '#38BDF8' }]}
+                            style={[styles.backButton, { borderColor: '#38BDF8', marginBottom: 10 }]}
                         >
                             <Ionicons name="refresh" size={18} color="#38BDF8" />
-                            <Text style={[styles.backButtonText, { color: '#38BDF8' }]}>Tekrar Dene</Text>
+                            <Text style={[styles.backButtonText, { color: '#38BDF8' }]}>
+                                {language === 'en' ? 'Retry' : 'Tekrar Dene'}
+                            </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+                            <Ionicons name="arrow-back" size={18} color="#F4F4F5" />
+                            <Text style={styles.backButtonText}>{language === 'en' ? 'Go Back' : 'Geri Dön'}</Text>
                         </TouchableOpacity>
                     </>
                 ) : (
                     <>
-                        <BrandLoader size="lg" label="Yapay zeka rotanızı hazırlıyor..." />
+                        <BrandLoader size="lg" label={language === 'en' ? 'AI is preparing your path...' : 'Yapay zeka rotanızı hazırlıyor...'} />
                         <Text style={[styles.errorDesc, { marginTop: 12 }]}>
-                            İlk adım oluşturuluyor, lütfen bekleyin...
+                            {language === 'en' ? 'Generating first step, please wait...' : 'İlk adım oluşturuluyor, lütfen bekleyin...'}
                         </Text>
                     </>
                 )}
@@ -419,7 +454,9 @@ export default function JourneyPlayerScreen() {
 
                 <TouchableOpacity onPress={nextSlide} activeOpacity={0.8} style={styles.nextBtn}>
                     <Text style={styles.nextBtnText}>
-                        {currentIndex === journey.slides.length - 1 ? 'Bitir' : 'Sıradaki'}
+                        {currentIndex >= (journey.syllabus?.length || journey.slides.length) - 1
+                            ? (language === 'en' ? 'Finish' : 'Bitir')
+                            : (language === 'en' ? 'Next' : 'Sıradaki')}
                     </Text>
                     <Ionicons name="arrow-forward" size={18} color="#09090B" />
                 </TouchableOpacity>

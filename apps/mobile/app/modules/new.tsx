@@ -151,8 +151,9 @@ export default function NewModuleScreen() {
                             base.back = String(c.back || c.answer || '');
                         } else if (modType === 'MC') {
                             base.mcQuestion = String(c.question || c.front || '');
-                            const opts = Array.isArray(c.options) ? c.options.map(String).slice(0, 4) : ['', '', '', ''];
-                            while (opts.length < 4) opts.push('');
+                            const rawOpts = Array.isArray(c.options) ? c.options.map(String).filter((s: string) => s.length > 0) : [];
+                            const opts = rawOpts.length >= 2 ? [...rawOpts] : ['', '', '', ''];
+                            while (opts.length < 4 && rawOpts.length === 0) opts.push('');
                             base.mcOptions = opts;
                             const ans = String(c.answer ?? c.correctAnswer ?? '');
                             const idx = opts.indexOf(ans);
@@ -211,8 +212,9 @@ export default function NewModuleScreen() {
                         def.back = content.back || content.answer || '';
                     } else if (moduleType === 'MC') {
                         def.mcQuestion = content.question || '';
-                        def.mcOptions = Array.isArray(content.options) ? content.options.slice(0, 4).map(String) : ['', '', '', ''];
-                        while (def.mcOptions.length < 4) def.mcOptions.push('');
+                        const rawOpts = Array.isArray(content.options) ? content.options.map(String).filter((s: string) => s.length > 0) : [];
+                        def.mcOptions = rawOpts.length >= 2 ? rawOpts : ['', '', '', ''];
+                        while (def.mcOptions.length < 4 && rawOpts.length === 0) def.mcOptions.push('');
                         const ans = String(content.answer ?? content.correctAnswer ?? '');
                         def.mcCorrectIndex = def.mcOptions.indexOf(ans) !== -1 ? def.mcOptions.indexOf(ans) : 0;
                         def.mcExplanation = content.explanation || '';
@@ -789,7 +791,8 @@ export default function NewModuleScreen() {
                                             Seçenekler (Doğru seçeneğe dokunun)
                                         </Text>
 
-                                        {['A', 'B', 'C', 'D'].map((letter, optIdx) => {
+                                        {item.mcOptions.map((optVal, optIdx) => {
+                                            const letter = String.fromCharCode(65 + optIdx);
                                             const isCorrect = item.mcCorrectIndex === optIdx;
                                             return (
                                                 <View key={letter} style={styles.mcOptionRow}>
@@ -808,7 +811,7 @@ export default function NewModuleScreen() {
                                                         style={[styles.mcInput, isCorrect && styles.mcInputCorrect]}
                                                         placeholder={`${letter} seçeneği`}
                                                         placeholderTextColor="#52525B"
-                                                        value={item.mcOptions[optIdx]}
+                                                        value={optVal}
                                                         onChangeText={(val) => updateMCOption(item.id, optIdx, val)}
                                                         editable={!saving}
                                                     />

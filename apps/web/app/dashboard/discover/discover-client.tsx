@@ -64,24 +64,38 @@ export function DiscoverClient() {
     const [limit] = useState(12);
     const [page, setPage] = useState(0);
 
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
+    const isTr = language === "tr";
 
     const debouncedSearch = useDebounceValue(searchQuery, 300);
+
+    const handleTabChange = (nextTab: string) => {
+        setActiveTab(nextTab);
+        if (nextTab === "notes") {
+            setSelectedCategory(null);
+            setSelectedSubCategory(null);
+            setSelectedModuleType(null);
+        } else if (nextTab === "collections") {
+            setSelectedModuleType(null);
+        }
+    };
 
     const { ref, inView } = useInView();
 
     // Reset page logic handled by useInfiniteQuery's key
     const { data, isLoading, isFetchingNextPage, fetchNextPage, hasNextPage } = useInfiniteQuery({
-        queryKey: ['discover', activeTab, selectedCategory, selectedSubCategory, selectedModuleType, debouncedSearch],
+        queryKey: ['discover', activeTab, activeTab === "notes" ? null : selectedCategory, activeTab === "notes" ? null : selectedSubCategory, activeTab === "modules" ? selectedModuleType : null, debouncedSearch],
         queryFn: async ({ pageParam = 0 }) => {
             const params = new URLSearchParams();
             if (activeTab === "modules") params.set("type", "MODULE");
             else if (activeTab === "collections") params.set("type", "COLLECTION");
             else params.set("type", "NOTE");
 
-            if (selectedCategory) params.set("category", selectedCategory);
-            if (selectedSubCategory) params.set("subCategory", selectedSubCategory);
-            if (selectedModuleType) params.set("moduleType", selectedModuleType);
+            if (activeTab !== "notes") {
+                if (selectedCategory) params.set("category", selectedCategory);
+                if (selectedSubCategory) params.set("subCategory", selectedSubCategory);
+            }
+            if (activeTab === "modules" && selectedModuleType) params.set("moduleType", selectedModuleType);
             if (debouncedSearch) params.set("search", debouncedSearch);
             params.set("limit", limit.toString());
             params.set("offset", (pageParam * limit).toString());
@@ -175,49 +189,51 @@ export function DiscoverClient() {
                 </div>
             )}
 
-            <div className="space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground/70 px-1">{t('discover.categories')}</h3>
-                <ScrollArea className="h-[calc(100vh-350px)] pr-4">
-                    <div className="space-y-1">
-                        {Object.keys(CATEGORIES).map(cat => (
-                            <div key={cat} className="space-y-1">
-                                <Button
-                                    variant={selectedCategory === cat ? "secondary" : "ghost"}
-                                    size="sm"
-                                    className={`w-full justify-start font-medium h-9 ${selectedCategory === cat ? 'bg-primary/10 text-primary' : ''}`}
-                                    onClick={() => handleCategorySelect(cat)}
-                                >
-                                    {cat}
-                                </Button>
+            {activeTab !== "notes" && (
+                <div className="space-y-3">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground/70 px-1">{t('discover.categories')}</h3>
+                    <ScrollArea className="h-[calc(100vh-350px)] pr-4">
+                        <div className="space-y-1">
+                            {Object.keys(CATEGORIES).map(cat => (
+                                <div key={cat} className="space-y-1">
+                                    <Button
+                                        variant={selectedCategory === cat ? "secondary" : "ghost"}
+                                        size="sm"
+                                        className={`w-full justify-start font-medium h-9 ${selectedCategory === cat ? 'bg-primary/10 text-primary' : ''}`}
+                                        onClick={() => handleCategorySelect(cat)}
+                                    >
+                                        {cat}
+                                    </Button>
 
-                                {selectedCategory === cat && (
-                                    <div className="ml-3 border-l-2 border-primary/20 pl-3 py-1 space-y-1 animate-in slide-in-from-left-2 duration-200">
-                                        <Button
-                                            variant={selectedSubCategory === null ? "secondary" : "ghost"}
-                                            size="sm"
-                                            className="w-full justify-start text-xs h-8"
-                                            onClick={() => setSelectedSubCategory(null)}
-                                        >
-                                            {t('discover.allSubCategories')}
-                                        </Button>
-                                        {CATEGORIES[cat].map(sub => (
+                                    {selectedCategory === cat && (
+                                        <div className="ml-3 border-l-2 border-primary/20 pl-3 py-1 space-y-1 animate-in slide-in-from-left-2 duration-200">
                                             <Button
-                                                key={sub}
-                                                variant={selectedSubCategory === sub ? "secondary" : "ghost"}
+                                                variant={selectedSubCategory === null ? "secondary" : "ghost"}
                                                 size="sm"
-                                                className={`w-full justify-start text-xs h-8 ${selectedSubCategory === sub ? 'text-primary font-bold' : ''}`}
-                                                onClick={() => setSelectedSubCategory(sub === selectedSubCategory ? null : sub)}
+                                                className="w-full justify-start text-xs h-8"
+                                                onClick={() => setSelectedSubCategory(null)}
                                             >
-                                                {sub}
+                                                {t('discover.allSubCategories')}
                                             </Button>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        ))}
-                    </div>
-                </ScrollArea>
-            </div>
+                                            {CATEGORIES[cat].map(sub => (
+                                                <Button
+                                                    key={sub}
+                                                    variant={selectedSubCategory === sub ? "secondary" : "ghost"}
+                                                    size="sm"
+                                                    className={`w-full justify-start text-xs h-8 ${selectedSubCategory === sub ? 'text-primary font-bold' : ''}`}
+                                                    onClick={() => setSelectedSubCategory(sub === selectedSubCategory ? null : sub)}
+                                                >
+                                                    {sub}
+                                                </Button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    </ScrollArea>
+                </div>
+            )}
         </div>
     );
 
@@ -236,7 +252,7 @@ export function DiscoverClient() {
                             <div>
                                 <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">{t('discover.title')}</h1>
                                 <p className="text-muted-foreground mt-1 text-lg">
-                                    {selectedCategory
+                                    {activeTab !== "notes" && selectedCategory
                                         ? `${selectedCategory} ${selectedSubCategory ? `> ${selectedSubCategory}` : ''}`
                                         : t('discover.subtitle')}
                                 </p>
@@ -252,7 +268,7 @@ export function DiscoverClient() {
                                     </SheetTrigger>
                                     <SheetContent side="left" className="w-[300px] sm:w-[350px] p-6">
                                         <SheetHeader className="px-0 mb-6">
-                                            <SheetTitle>İçerikleri Filtrele</SheetTitle>
+                                            <SheetTitle>{isTr ? "İçerikleri Filtrele" : "Filter Content"}</SheetTitle>
                                         </SheetHeader>
                                         {renderFilters()}
                                     </SheetContent>
@@ -275,7 +291,7 @@ export function DiscoverClient() {
                         )}
                     </div>
 
-                    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                    <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
                         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
                             <TabsList className="inline-flex h-auto w-full sm:w-auto items-center justify-start sm:justify-center rounded-xl bg-muted/50 p-1 text-muted-foreground overflow-x-auto whitespace-nowrap scrollbar-hide">
                                 <TabsTrigger value="modules" className="rounded-lg px-4 sm:px-8 py-2 text-sm font-bold transition-all data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm">{t('library.tabs.modules')}</TabsTrigger>
@@ -302,30 +318,30 @@ export function DiscoverClient() {
                                     iconBg={searchQuery ? "bg-purple-500/10" : activeTab === 'collections' ? "bg-cyan-500/10" : "bg-blue-500/10"}
                                     title={
                                         searchQuery
-                                            ? "Sonuç bulunamadı"
-                                            : selectedCategory
-                                            ? `${selectedCategory} kategorisinde içerik yok`
-                                            : "Henüz içerik yok"
+                                            ? t('discover.emptyNoResults', { query: searchQuery })
+                                            : selectedCategory && activeTab !== "notes"
+                                            ? (isTr ? `${selectedCategory} kategorisinde içerik yok` : `No content in ${selectedCategory}`)
+                                            : t('discover.emptyTitle')
                                     }
                                     description={
                                         searchQuery
-                                            ? `"${searchQuery}" için eşleşen sonuç bulunamadı. Farklı anahtar kelimeler dene veya filtreleri kaldır.`
-                                            : "Topluluk henüz bu kategoride içerik oluşturmamış. İlk sen oluştur!"
+                                            ? t('discover.emptyNoResults', { query: searchQuery })
+                                            : t('discover.emptyDesc')
                                     }
                                     primaryAction={{
                                         label: activeTab === 'collections'
-                                            ? "Koleksiyon Oluştur"
+                                            ? t('library.collectionsTab.newCollection')
                                             : activeTab === 'notes'
-                                            ? "Not Yaz"
-                                            : "Modül Oluştur",
+                                            ? t('sidebar.writeNote')
+                                            : t('library.modulesTab.newModule'),
                                         href: activeTab === 'collections'
                                             ? "/dashboard/collections/new"
                                             : activeTab === 'notes'
-                                            ? "/dashboard/create/manual-note"
+                                            ? "/dashboard/notes/new"
                                             : "/dashboard/create"
                                     }}
                                     secondaryAction={searchQuery || selectedCategory || selectedModuleType ? {
-                                        label: "Filtreleri Temizle",
+                                        label: t('common.reset'),
                                         onClick: () => {
                                             setSelectedCategory(null);
                                             setSelectedSubCategory(null);
@@ -371,17 +387,17 @@ export function DiscoverClient() {
                                                         </div>
                                                     }
                                                     visibility={item.visibility || "PUBLIC"}
-                                                    title={item.title || "İsimsiz Not"}
+                                                    title={item.title || t('library.notes.untitledNote')}
                                                     description={
                                                         <p className="text-[14px] font-medium text-zinc-400 line-clamp-2 min-h-[40px] leading-relaxed break-words">
-                                                            {parseNoteContent(item.content).plainText || "Çizim veya zengin içerikli not"}
+                                                            {parseNoteContent(item.content).plainText || (isTr ? "Çizim veya zengin içerikli not" : "Rich content or drawing note")}
                                                         </p>
                                                     }
                                                     owner={item.owner}
                                                     viewMode="grid"
                                                     metadata={[
-                                                        new Date(item.createdAt).toLocaleDateString(),
-                                                        item.module ? `Modül: ${item.module.title}` : "Bağımsız Not"
+                                                        new Date(item.createdAt).toLocaleDateString(isTr ? 'tr-TR' : 'en-US'),
+                                                        item.module ? `${t('library.types.module')}: ${item.module.title}` : t('library.types.note')
                                                     ]}
                                                     shareType="note"
                                                     shareId={item.id}

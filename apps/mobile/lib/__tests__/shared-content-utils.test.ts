@@ -7,6 +7,8 @@ import {
     formatLatexToUnicode,
     parseRichContentBlocks,
     parseInlineRuns,
+    getTierLabel,
+    BADGE_DEFINITIONS,
 } from '@learnaxia/shared';
 
 describe('Shared Content, Notes, Study & Math Utilities', () => {
@@ -150,6 +152,26 @@ describe('Shared Content, Notes, Study & Math Utilities', () => {
             const comparison = parseRichContentBlocks('<p>$x &lt; y$ ve 0 &lt; a &lt; 5</p>');
             expect(comparison).toHaveLength(1);
             expect(comparison[0].text).toBe('x < y ve 0 < a < 5');
+        });
+    });
+
+    describe('Bilingual Tiers & Badges Contracts', () => {
+        it('returns localized tier labels via getTierLabel', () => {
+            expect(getTierLabel('bronze', 'tr')).toBe('Bronz');
+            expect(getTierLabel('bronze', 'en')).toBe('Bronze');
+            expect(getTierLabel({ key: 'diamond', label: 'Elmas', labelEn: 'Diamond' }, 'en')).toBe('Diamond');
+            expect(getTierLabel({ key: 'gold', label: 'Altın', labelEn: 'Gold' }, 'tr')).toBe('Altın');
+        });
+
+        it('ensures every BADGE_DEFINITIONS entry includes Turkish and English labels and descriptions', () => {
+            for (const badge of Object.values(BADGE_DEFINITIONS)) {
+                expect(typeof badge.label).toBe('string');
+                expect(badge.label.length).toBeGreaterThan(0);
+                expect(typeof (badge as any).labelEn).toBe('string');
+                expect((badge as any).labelEn.length).toBeGreaterThan(0);
+                expect(typeof (badge as any).descriptionEn).toBe('string');
+                expect((badge as any).descriptionEn.length).toBeGreaterThan(0);
+            }
         });
     });
 });

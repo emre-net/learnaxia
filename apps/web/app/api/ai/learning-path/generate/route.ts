@@ -12,6 +12,7 @@ const GeneratePathSchema = z.object({
     goal: z.string().trim().max(1000).optional(),
     depth: z.enum(['shallow', 'standard', 'deep']).optional().default('standard'),
     sourceContent: z.string().trim().max(18000).optional(),
+    language: z.enum(['tr', 'en']).optional(),
 });
 
 export async function POST(req: Request) {
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
             );
         }
 
-        const { topic, goal, depth, sourceContent } = parsed.data;
+        const { topic, goal, depth, sourceContent, language } = parsed.data;
 
         let userId: string | undefined;
         const mobileUser = await getMobileUser(req);
@@ -52,9 +53,8 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'Saatlik AI kullanım limitinize ulaştınız. Lütfen bekleyin.' }, { status: 429 });
         }
 
-        let userLang = "tr";
         const user = await prisma.user.findUnique({ where: { id: userId }, select: { language: true } });
-        if (user?.language) userLang = user.language;
+        const userLang = language || user?.language || "tr";
 
         const validation = await AIService.validateTopic(topic, userLang);
         if (!validation.isValid) {

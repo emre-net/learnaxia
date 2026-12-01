@@ -9,6 +9,7 @@ import { formatDistanceToNow } from "date-fns";
 import { Edit2, Trash2, FileText } from "lucide-react";
 import { useState } from "react";
 import { sanitizeHtml } from "@/lib/sanitize-html";
+import { parseNoteContent } from "@learnaxia/shared";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -43,7 +44,10 @@ export function NoteList({ moduleId, itemId }: NoteListProps) {
     return (
         <ScrollArea className="h-[calc(100vh-200px)] pr-4">
             <div className="space-y-4">
-                {notes.map((note) => (
+                {notes.map((note) => {
+                    const parsed = parseNoteContent(note.content);
+                    const textPreview = parsed.plainText.substring(0, 150);
+                    return (
                     <div key={note.id}>
                         {editingNoteId === note.id ? (
                             <NoteEditor
@@ -57,46 +61,28 @@ export function NoteList({ moduleId, itemId }: NoteListProps) {
                                 typeIcon={<TypeIcon type="NOTE" size="md" />}
                                 title={note.title || "İsimsiz Not"}
                                 description={
-                                    (() => {
-                                        try {
-                                            const parsed = JSON.parse(note.content);
-                                            if (Array.isArray(parsed)) {
-                                                const textPreview = parsed
-                                                    .map((block: any) => {
-                                                        if (block.content && Array.isArray(block.content)) {
-                                                            return block.content.map((c: any) => c.text || "").join("");
-                                                        }
-                                                        return "";
-                                                    })
-                                                    .filter(Boolean)
-                                                    .join(" ")
-                                                    .substring(0, 150);
-                                                return <p className="text-sm text-muted-foreground line-clamp-3">{textPreview || "..."}</p>;
-                                            }
-                                            if (parsed && typeof parsed === 'object') {
-                                                const textPreview = (parsed.text || "").substring(0, 150);
-                                                return (
-                                                    <div className="space-y-1.5">
-                                                        <p className="text-sm text-muted-foreground line-clamp-3">{textPreview || "..."}</p>
-                                                        {parsed.drawing && (
-                                                            <span className="inline-flex items-center text-[10px] font-bold text-sky-500 bg-sky-500/10 px-2 py-0.5 rounded-full">
-                                                                ✏️ Çizim içeriyor
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                );
-                                            }
-                                        } catch (e) {
-                                            // Fallback for legacy raw text or HTML
-                                            return (
-                                                <div
-                                                    className="prose prose-sm dark:prose-invert max-w-none line-clamp-3 text-muted-foreground"
-                                                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(note.content) }}
-                                                />
-                                            );
-                                        }
-                                        return null;
-                                    })()
+                                    !parsed.isBlockNote && parsed.isHtml && parsed.rawRichText ? (
+                                        <div className="space-y-1.5">
+                                            <div
+                                                className="prose prose-sm dark:prose-invert max-w-none line-clamp-3 text-muted-foreground"
+                                                dangerouslySetInnerHTML={{ __html: sanitizeHtml(parsed.rawRichText) }}
+                                            />
+                                            {parsed.drawing && parsed.drawing.paths.length > 0 && (
+                                                <span className="inline-flex items-center text-[10px] font-bold text-sky-500 bg-sky-500/10 px-2 py-0.5 rounded-full">
+                                                    ✏️ Çizim içeriyor
+                                                </span>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-1.5">
+                                            <p className="text-sm text-muted-foreground line-clamp-3">{textPreview || "..."}</p>
+                                            {parsed.drawing && parsed.drawing.paths.length > 0 && (
+                                                <span className="inline-flex items-center text-[10px] font-bold text-sky-500 bg-sky-500/10 px-2 py-0.5 rounded-full">
+                                                    ✏️ Çizim içeriyor
+                                                </span>
+                                            )}
+                                        </div>
+                                    )
                                 }
                                 metadata={[
                                     <span key="date" className="text-xs text-muted-foreground whitespace-nowrap">
@@ -111,26 +97,7 @@ export function NoteList({ moduleId, itemId }: NoteListProps) {
                                 metrics={[
                                     {
                                         icon: <FileText className="h-4.5 w-4.5" />,
-                                        count: (() => {
-                                            try {
-                                                const parsed = JSON.parse(note.content);
-                                                if (Array.isArray(parsed)) {
-                                                    let totalLength = 0;
-                                                    parsed.forEach((block: any) => {
-                                                        if (block.content && Array.isArray(block.content)) {
-                                                            block.content.forEach((c: any) => {
-                                                                if (c.text) totalLength += c.text.length;
-                                                            });
-                                                        }
-                                                    });
-                                                    return totalLength;
-                                                }
-                                                if (parsed && typeof parsed === 'object') {
-                                                    return (parsed.text || "").length;
-                                                }
-                                            } catch (e) { }
-                                            return note.content.replace(/<[^>]*>?/gm, '').length;
-                                        })(),
+                                        count: parsed.plainText.length,
                                         label: "Karakter"
                                     }
                                 ]}
@@ -176,7 +143,8 @@ export function NoteList({ moduleId, itemId }: NoteListProps) {
                             />
                         )}
                     </div>
-                ))}
+                    );
+                })}
             </div>
         </ScrollArea>
     );

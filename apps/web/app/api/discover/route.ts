@@ -33,43 +33,23 @@ export async function GET(req: Request) {
                     })
                 };
 
-                let notes: any[] = [];
-                let total = 0;
-
-                try {
-                    [notes, total] = await Promise.all([
-                        prisma.note.findMany({
-                            where: { ...where, visibility: 'PUBLIC' } as any,
-                            include: {
-                                user: { select: { handle: true, image: true, id: true, name: true } },
-                                module: { select: { title: true, id: true } }
-                            },
-                            take: limit,
-                            skip: offset,
-                            orderBy: { createdAt: "desc" }
-                        }),
-                        prisma.note.count({ where: { ...where, visibility: 'PUBLIC' } as any })
-                    ]);
-                } catch (colErr: any) {
-                    console.warn("[DiscoverAPI] Primary NOTE query failed:", colErr?.message);
-                    [notes, total] = await Promise.all([
-                        prisma.note.findMany({
-                            where: { ...where, visibility: 'PUBLIC' } as any,
-                            include: {
-                                user: { select: { handle: true, image: true, id: true, name: true } },
-                                module: { select: { title: true, id: true } }
-                            },
-                            take: limit,
-                            skip: offset,
-                            orderBy: { createdAt: "desc" }
-                        }),
-                        prisma.note.count({ where: { ...where, visibility: 'PUBLIC' } as any })
-                    ]);
-                }
+                const [notes, total] = await Promise.all([
+                    prisma.note.findMany({
+                        where: { ...where, visibility: 'PUBLIC' } as any,
+                        include: {
+                            user: { select: { handle: true, image: true, id: true, name: true } },
+                            module: { select: { title: true, id: true } }
+                        },
+                        take: limit,
+                        skip: offset,
+                        orderBy: { createdAt: "desc" }
+                    }),
+                    prisma.note.count({ where: { ...where, visibility: 'PUBLIC' } as any })
+                ]);
 
                 const normalizedNotes = notes.map((n: any) => ({
                     ...n,
-                    owner: n.user, // Normalize it so the frontend can read `item.owner.handle` like modules
+                    owner: n.user,
                     user: undefined
                 }));
 

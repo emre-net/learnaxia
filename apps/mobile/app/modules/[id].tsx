@@ -14,6 +14,7 @@ import { useAuth } from '@/context/AuthContext';
 import { t, resolveTrueFalseAnswer, extractApiErrorMessage } from '@learnaxia/shared';
 import { useLanguage } from '@/hooks/use-language';
 import { NativeRichText } from '@/components/ui/rich-math-text';
+import { OfflineStorageService } from '@/services/offline-storage.service';
 
 type ModuleItem = {
     id: string;
@@ -86,9 +87,16 @@ export default function ModuleDetailScreen() {
         try {
             const response = await api.get(`/modules/${id}`);
             setModule(response.data);
+            OfflineStorageService.cacheModule(response.data).catch(() => {});
         } catch (error) {
             if (__DEV__) console.error('[ModuleDetail] Error fetching module:', error);
-            setFetchError(true);
+            const cached = await OfflineStorageService.getCachedModule(id);
+            if (cached) {
+                setModule(cached);
+                setFetchError(false);
+            } else {
+                setFetchError(true);
+            }
         } finally {
             setLoading(false);
             setRefreshing(false);

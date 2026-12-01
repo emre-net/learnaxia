@@ -15,43 +15,44 @@ interface TypeIconProps {
 
 export function TypeIcon({ type, className = "", size = "md" }: TypeIconProps) {
     const { language } = useSettingsStore();
+    const isEn = language === "en";
 
     const config: Record<string, { icon: LucideIcon; color: string; bg: string; label: string }> = {
         FLASHCARD: {
             icon: CreditCard,
             color: "text-sky-400",
             bg: "bg-sky-500/10",
-            label: "Flashcard",
+            label: isEn ? "Flashcard" : "Kartlar",
         },
         MC: {
             icon: ListChecks,
             color: "text-purple-400",
             bg: "bg-purple-500/10",
-            label: "Çoktan Seçmeli",
+            label: isEn ? "Multiple Choice" : "Çoktan Seçmeli",
         },
         GAP: {
             icon: Brain,
             color: "text-cyan-400",
             bg: "bg-cyan-500/10",
-            label: "Boşluk Doldurma",
+            label: isEn ? "Gap Fill" : "Boşluk Doldurma",
         },
         TRUE_FALSE: {
             icon: HelpCircle,
             color: "text-amber-400",
             bg: "bg-amber-500/10",
-            label: "Doğru/Yanlış",
+            label: isEn ? "True / False" : "Doğru/Yanlış",
         },
         COLLECTION: {
             icon: BookCopy,
             color: "text-indigo-400",
             bg: "bg-indigo-500/10",
-            label: "Koleksiyon",
+            label: isEn ? "Collection" : "Koleksiyon",
         },
         NOTE: {
             icon: FileText,
             color: "text-rose-400",
             bg: "bg-rose-500/10",
-            label: translate("creation.collection.note", language) || "Not Defteri",
+            label: translate("creation.collection.note", language),
         },
     };
 

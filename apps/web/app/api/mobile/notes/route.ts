@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 const createNoteSchema = z.object({
     title: z.string().optional(),
-    content: z.string(),
+    content: z.string().trim().min(1, "Not içeriği boş olamaz"),
     moduleId: z.string().optional(),
     itemId: z.string().optional(),
     solvedQuestionId: z.string().optional(),

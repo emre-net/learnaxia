@@ -16,7 +16,7 @@ export default function AiNotePage() {
     const [status, setStatus] = useState<"IDLE" | "EXTRACTING" | "GENERATING">("IDLE");
     const { toast } = useToast();
     const router = useRouter();
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
 
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -48,7 +48,7 @@ export default function AiNotePage() {
                 body: JSON.stringify({
                     text: extractData.text,
                     title: file.name.split('.')[0],
-                    language: 'tr' // Could be dynamic based on user profile
+                    language: language || 'tr',
                 })
             });
 
@@ -115,7 +115,7 @@ export default function AiNotePage() {
                     transition={{ duration: 0.4, delay: 0.1 }}
                     className="lg:col-span-3"
                 >
-                    <Card className="relative bg-white/60 dark:bg-slate-900/60 border-white/20 dark:border-slate-800/50 flex flex-col items-center justify-center p-8 md:p-16 text-center group transition-all shadow-2xl overflow-hidden rounded-3xl min-h-[450px] backdrop-blur-xl">
+                    <Card className="relative bg-[#121215] border-white/[0.08] flex flex-col items-center justify-center p-8 md:p-16 text-center group transition-all shadow-2xl overflow-hidden rounded-3xl min-h-[450px] backdrop-blur-xl">
                         {/* Interactive Background */}
                         <div className="absolute inset-0 bg-gradient-to-br from-purple-500/5 via-indigo-500/5 to-transparent transition-opacity" />
                         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-purple-500/20 blur-[100px] rounded-full group-hover:bg-purple-500/30 transition-all duration-700" />
@@ -171,7 +171,7 @@ export default function AiNotePage() {
                     transition={{ duration: 0.4, delay: 0.2 }}
                     className="lg:col-span-2"
                 >
-                    <Card className="bg-white/60 dark:bg-slate-900/60 border-white/20 dark:border-slate-800/50 p-8 flex flex-col h-full rounded-3xl shadow-xl backdrop-blur-xl relative overflow-hidden">
+                    <Card className="bg-[#121215] border-white/[0.08] p-8 flex flex-col h-full rounded-3xl shadow-xl backdrop-blur-xl relative overflow-hidden">
                         <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 blur-[60px] rounded-full" />
 
                         <div className="flex items-center gap-3 mb-8 relative z-10 border-b border-border/50 pb-6">

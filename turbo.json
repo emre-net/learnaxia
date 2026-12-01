@@ -12,7 +12,14 @@
         "GROQ_API_KEY",
         "MOBILE_JWT_SECRET",
         "MOBILE_REFRESH_TOKEN_PEPPER",
-        "ADMIN_EMAIL"
+        "ADMIN_EMAIL",
+        "NEXT_PUBLIC_ADMIN_EMAIL",
+        "CRON_SECRET",
+        "SYNC_SECRET",
+        "MAIL_FROM",
+        "AUTH_URL",
+        "GROQ_MODEL",
+        "GROQ_VISION_MODEL"
     ],
     "tasks": {
         "build": {

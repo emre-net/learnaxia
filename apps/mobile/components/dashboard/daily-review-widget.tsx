@@ -356,7 +356,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   studyButtonText: {
-    color: '#FFFFFF',
+    color: '#F4F4F5',
     fontSize: 14,
     fontWeight: '600',
     marginLeft: 6,

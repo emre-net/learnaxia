@@ -17,6 +17,7 @@ import {
     BADGE_DEFINITIONS,
     type BadgeKey,
     type Badge,
+    getTierLabel,
     ProfileUpdateSchema,
     ChangePasswordSchema,
     extractApiErrorMessage,
@@ -59,7 +60,9 @@ export default function ProfileScreen() {
         soundEnabled: true,
         showStudyTimer: true,
         emailNotifications: true,
+        inAppNotifications: true,
         moduleNotifications: true,
+        profilePrivate: false,
     });
 
     const [refreshing, setRefreshing] = useState(false);
@@ -182,9 +185,10 @@ export default function ProfileScreen() {
                     );
                 }
             }
+            refreshProfile().catch(() => {});
         } catch {
             setUserSettings((s) => ({ ...s, [key]: prev }));
-            Alert.alert('Hata', 'Tercih kaydedilemedi.');
+            Alert.alert(isTr ? 'Hata' : 'Error', isTr ? 'Tercih kaydedilemedi.' : 'Failed to save preference.');
         }
     };
 
@@ -206,7 +210,9 @@ export default function ProfileScreen() {
                     soundEnabled: settingsRes.data.soundEnabled ?? true,
                     showStudyTimer: settingsRes.data.showStudyTimer ?? true,
                     emailNotifications: settingsRes.data.emailNotifications ?? true,
+                    inAppNotifications: settingsRes.data.inAppNotifications ?? true,
                     moduleNotifications: settingsRes.data.moduleNotifications ?? true,
+                    profilePrivate: settingsRes.data.profilePrivate ?? false,
                 });
             }
         } catch (error) {
@@ -408,7 +414,7 @@ export default function ProfileScreen() {
                                 {activeTier && (
                                     <View style={styles.levelBadge}>
                                         <Text style={[styles.levelBadgeText, { color: activeTier.color || '#38BDF8' }]}>
-                                            {activeTier.emoji} {activeTier.label}
+                                            {activeTier.emoji} {getTierLabel(activeTier, language)}
                                         </Text>
                                     </View>
                                 )}
@@ -446,7 +452,7 @@ export default function ProfileScreen() {
                                 </TouchableOpacity>
                             </View>
                             <View style={styles.tierChip}>
-                                <Text style={styles.tierChipText}>{activeTier.emoji} {activeTier.label}</Text>
+                                <Text style={styles.tierChipText}>{activeTier.emoji} {getTierLabel(activeTier, language)}</Text>
                             </View>
                         </View>
 
@@ -505,6 +511,7 @@ export default function ProfileScreen() {
                         {ALL_BADGE_KEYS.map((key) => {
                             const badge = BADGE_DEFINITIONS[key];
                             const earned = earnedBadgeKeys.has(key);
+                            const badgeTitle = isTr ? badge.label : ((badge as any).labelEn || badge.label);
                             return (
                                 <TouchableOpacity
                                     key={key}
@@ -523,7 +530,7 @@ export default function ProfileScreen() {
                                     >
                                         <Text style={styles.badgeEmoji}>{badge.emoji}</Text>
                                     </View>
-                                    <Text style={styles.badgeLabel} numberOfLines={2}>{badge.label}</Text>
+                                    <Text style={styles.badgeLabel} numberOfLines={2}>{badgeTitle}</Text>
                                 </TouchableOpacity>
                             );
                         })}
@@ -681,6 +688,41 @@ export default function ProfileScreen() {
                                 onValueChange={(v) => updateSetting('emailNotifications', v)}
                                 trackColor={{ false: '#27272A', true: '#0284C7' }}
                                 thumbColor={userSettings.emailNotifications ? '#38BDF8' : '#71717A'}
+                            />
+                        </View>
+
+                        <View style={styles.settingsDivider} />
+
+                        <View style={styles.settingsItem}>
+                            <Text style={styles.settingsItemText}>
+                                {isTr ? 'Uygulama İçi Bildirimler' : 'In-App Notifications'}
+                            </Text>
+                            <Switch
+                                value={userSettings.inAppNotifications}
+                                onValueChange={(v) => updateSetting('inAppNotifications', v)}
+                                trackColor={{ false: '#27272A', true: '#0284C7' }}
+                                thumbColor={userSettings.inAppNotifications ? '#38BDF8' : '#71717A'}
+                            />
+                        </View>
+
+                        <View style={styles.settingsDivider} />
+
+                        <View style={styles.settingsItem}>
+                            <View style={{ flex: 1, paddingRight: 12 }}>
+                                <Text style={styles.settingsItemText}>
+                                    {isTr ? 'Gizli Profil (Liderboard)' : 'Private Profile (Leaderboard)'}
+                                </Text>
+                                <Text style={styles.settingsItemSubtext}>
+                                    {isTr
+                                        ? 'Sıralamada adını ve kullanıcı adını gizle'
+                                        : 'Hide your name and handle on the leaderboard'}
+                                </Text>
+                            </View>
+                            <Switch
+                                value={userSettings.profilePrivate}
+                                onValueChange={(v) => updateSetting('profilePrivate', v)}
+                                trackColor={{ false: '#27272A', true: '#0284C7' }}
+                                thumbColor={userSettings.profilePrivate ? '#38BDF8' : '#71717A'}
                             />
                         </View>
 
@@ -878,58 +920,60 @@ export default function ProfileScreen() {
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
                     <Animated.View entering={FadeInDown.duration(220)} style={styles.modalContent}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>Şifre Değiştir</Text>
+                            <Text style={styles.modalTitle}>{isTr ? 'Şifre Değiştir' : 'Change Password'}</Text>
                             <TouchableOpacity onPress={() => setPwModalVisible(false)} style={styles.modalCloseBtn}>
                                 <Ionicons name="close" size={20} color="#A1A1AA" />
                             </TouchableOpacity>
                         </View>
 
-                        <View style={styles.modalInputGroup}>
-                            <Text style={styles.modalLabel}>Mevcut Şifre</Text>
-                            <TextInput
-                                style={styles.modalInput}
-                                placeholder="••••••••"
-                                placeholderTextColor="#52525B"
-                                secureTextEntry
-                                value={currentPassword}
-                                onChangeText={setCurrentPassword}
-                            />
-                        </View>
-                        <View style={styles.modalInputGroup}>
-                            <Text style={styles.modalLabel}>Yeni Şifre (En az 8 karakter)</Text>
-                            <TextInput
-                                style={styles.modalInput}
-                                placeholder="••••••••"
-                                placeholderTextColor="#52525B"
-                                secureTextEntry
-                                value={newPassword}
-                                onChangeText={setNewPassword}
-                            />
-                        </View>
-                        <View style={styles.modalInputGroup}>
-                            <Text style={styles.modalLabel}>Yeni Şifre (Tekrar)</Text>
-                            <TextInput
-                                style={styles.modalInput}
-                                placeholder="••••••••"
-                                placeholderTextColor="#52525B"
-                                secureTextEntry
-                                value={confirmNewPassword}
-                                onChangeText={setConfirmNewPassword}
-                            />
-                        </View>
+                        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 12 }}>
+                            <View style={styles.modalInputGroup}>
+                                <Text style={styles.modalLabel}>{isTr ? 'Mevcut Şifre' : 'Current Password'}</Text>
+                                <TextInput
+                                    style={styles.modalInput}
+                                    placeholder="••••••••"
+                                    placeholderTextColor="#52525B"
+                                    secureTextEntry
+                                    value={currentPassword}
+                                    onChangeText={setCurrentPassword}
+                                />
+                            </View>
+                            <View style={styles.modalInputGroup}>
+                                <Text style={styles.modalLabel}>{isTr ? 'Yeni Şifre (En az 8 karakter)' : 'New Password (Min 8 chars)'}</Text>
+                                <TextInput
+                                    style={styles.modalInput}
+                                    placeholder="••••••••"
+                                    placeholderTextColor="#52525B"
+                                    secureTextEntry
+                                    value={newPassword}
+                                    onChangeText={setNewPassword}
+                                />
+                            </View>
+                            <View style={styles.modalInputGroup}>
+                                <Text style={styles.modalLabel}>{isTr ? 'Yeni Şifre (Tekrar)' : 'Confirm New Password'}</Text>
+                                <TextInput
+                                    style={styles.modalInput}
+                                    placeholder="••••••••"
+                                    placeholderTextColor="#52525B"
+                                    secureTextEntry
+                                    value={confirmNewPassword}
+                                    onChangeText={setConfirmNewPassword}
+                                />
+                            </View>
 
-                        <View style={styles.modalActionRow}>
-                            <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setPwModalVisible(false)} disabled={savingPw}>
-                                <Text style={styles.modalCancelText}>Vazgeç</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                style={[styles.modalSaveBtn, savingPw && { opacity: 0.7 }]}
-                                onPress={handleChangePassword}
-                                disabled={savingPw}
-                            >
-                                {savingPw ? <BrandLoader size={18} showBlur={false} /> : <Text style={styles.modalSaveText}>Güncelle</Text>}
-                            </TouchableOpacity>
-                        </View>
+                            <View style={styles.modalActionRow}>
+                                <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setPwModalVisible(false)} disabled={savingPw}>
+                                    <Text style={styles.modalCancelText}>{t('common.cancel', language)}</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={[styles.modalSaveBtn, savingPw && { opacity: 0.7 }]}
+                                    onPress={handleChangePassword}
+                                    disabled={savingPw}
+                                >
+                                    {savingPw ? <BrandLoader size={18} showBlur={false} /> : <Text style={styles.modalSaveText}>{isTr ? 'Güncelle' : 'Update'}</Text>}
+                                </TouchableOpacity>
+                            </View>
+                        </ScrollView>
                     </Animated.View>
                 </KeyboardAvoidingView>
             </Modal>
@@ -939,8 +983,12 @@ export default function ProfileScreen() {
                 <TouchableOpacity activeOpacity={1} onPress={() => setSelectedBadge(null)} style={styles.badgeModalOverlay}>
                     <Animated.View entering={ZoomIn.duration(180)} style={styles.badgeModalCard}>
                         <Text style={{ fontSize: 42, marginBottom: 10 }}>{selectedBadge?.emoji}</Text>
-                        <Text style={styles.badgeModalTitle}>{selectedBadge?.label}</Text>
-                        <Text style={styles.badgeModalDesc}>{selectedBadge?.description}</Text>
+                        <Text style={styles.badgeModalTitle}>
+                            {isTr ? selectedBadge?.label : ((selectedBadge as any)?.labelEn || selectedBadge?.label)}
+                        </Text>
+                        <Text style={styles.badgeModalDesc}>
+                            {isTr ? selectedBadge?.description : ((selectedBadge as any)?.descriptionEn || selectedBadge?.description)}
+                        </Text>
                         <View
                             style={[
                                 styles.badgeStatusPill,
@@ -958,7 +1006,9 @@ export default function ProfileScreen() {
                                     fontWeight: '700',
                                 }}
                             >
-                                {selectedBadge?.earned ? 'Kazanıldı' : 'Henüz Kazanılmadı'}
+                                {selectedBadge?.earned
+                                    ? (isTr ? 'Kazanıldı' : 'Unlocked')
+                                    : (isTr ? 'Henüz Kazanılmadı' : 'Locked')}
                             </Text>
                         </View>
                     </Animated.View>

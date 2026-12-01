@@ -11,40 +11,42 @@ import {
     Sparkles
 } from "lucide-react"
 import { motion } from "framer-motion"
+import { useTranslation } from "@/lib/i18n/i18n"
 
 export function MobileBottomNav() {
     const pathname = usePathname()
+    const { t } = useTranslation()
 
     const routes = [
         {
             icon: LayoutDashboard,
             href: "/dashboard",
-            label: "Ana Sayfa",
+            label: t('sidebar.dashboard'),
             active: pathname === "/dashboard",
         },
         {
             icon: Library,
             href: "/dashboard/library",
-            label: "Kütüphane",
+            label: t('sidebar.library'),
             active: pathname === "/dashboard/library" || pathname.startsWith("/dashboard/modules"),
         },
         {
             icon: Sparkles, // Central Create / AI Action
             href: "/dashboard/create",
-            label: "Üret",
+            label: t('sidebar.produce'),
             active: pathname.startsWith("/dashboard/create"),
             primary: true
         },
         {
             icon: Compass,
             href: "/dashboard/discover",
-            label: "Keşfet",
+            label: t('sidebar.discover'),
             active: pathname === "/dashboard/discover",
         },
         {
             icon: User,
             href: "/dashboard/profile",
-            label: "Profil",
+            label: t('sidebar.profile'),
             active: pathname === "/dashboard/profile",
         },
     ]

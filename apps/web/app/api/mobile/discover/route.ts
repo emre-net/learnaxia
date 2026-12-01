@@ -75,7 +75,11 @@ export async function GET(req: Request) {
                     where,
                     include: {
                         owner: { select: { handle: true, image: true, id: true, name: true } },
-                        _count: { select: { items: true } }
+                        _count: { select: { items: true, userLibrary: { where: { role: 'SAVED' } } } },
+                        userLibrary: {
+                            where: { userId: user.id },
+                            select: { userId: true },
+                        },
                     },
                     take: limit,
                     skip: offset,
@@ -84,7 +88,13 @@ export async function GET(req: Request) {
                 prisma.collection.count({ where })
             ]);
 
-            return NextResponse.json({ items: collections, total, type: "COLLECTION" });
+            const normalizedCollections = collections.map((c: any) => ({
+                ...c,
+                isInLibrary: c.userLibrary.length > 0,
+                userLibrary: undefined,
+            }));
+
+            return NextResponse.json({ items: normalizedCollections, total, type: "COLLECTION" });
         } else {
             // MODULES (default)
             const where: Prisma.ModuleWhereInput = {
@@ -113,7 +123,18 @@ export async function GET(req: Request) {
                     where,
                     include: {
                         owner: { select: { handle: true, image: true, id: true, name: true } },
-                        _count: { select: { items: true } }
+                        _count: {
+                            select: {
+                                items: true,
+                                userLibrary: { where: { role: 'SAVED' } },
+                                forks: true,
+                                sessions: true,
+                            },
+                        },
+                        userLibrary: {
+                            where: { userId: user.id },
+                            select: { userId: true },
+                        },
                     },
                     take: limit,
                     skip: offset,
@@ -122,7 +143,13 @@ export async function GET(req: Request) {
                 prisma.module.count({ where })
             ]);
 
-            return NextResponse.json({ items: modules, total, type: "MODULE" });
+            const normalizedModules = modules.map((m: any) => ({
+                ...m,
+                isInLibrary: m.userLibrary.length > 0,
+                userLibrary: undefined,
+            }));
+
+            return NextResponse.json({ items: normalizedModules, total, type: "MODULE" });
         }
     } catch (error) {
         console.error('Mobile Discover Error:', error);

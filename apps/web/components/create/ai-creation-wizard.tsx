@@ -19,7 +19,8 @@ import { cn } from "@/lib/utils";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useToast } from "@/components/ui/use-toast";
 import { useTranslation } from "@/lib/i18n/i18n";
-import { CATEGORIES, MAIN_CATEGORIES } from "@learnaxia/shared";
+import { CATEGORIES, MAIN_CATEGORIES, resolveTrueFalseAnswer } from "@learnaxia/shared";
+import { getModuleTypeLabel } from "@/components/shared/type-icon";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { v4 as uuidv4 } from 'uuid';
 import { TokenWalletCard } from "@/components/tokens/token-wallet-card";
@@ -35,7 +36,8 @@ const aiConfigSchema = z.object({
 type AIConfig = z.infer<typeof aiConfigSchema>;
 
 export function AICreationWizard() {
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
+    const isTr = language === "tr";
     const searchParams = useSearchParams();
     const router = useRouter();
     const { toast } = useToast();
@@ -189,7 +191,7 @@ export function AICreationWizard() {
                     visibility,
                     category: category || undefined,
                     subCategory: subCategory || undefined,
-                    isForkable: true,
+                    isForkable: visibility === "PUBLIC",
                     status: 'ACTIVE',
                     items: generatedItems.map(item => ({
                         ...item,
@@ -251,11 +253,15 @@ export function AICreationWizard() {
                                         />
                                         <div className="flex justify-between items-center mt-1">
                                             {config.topic?.length > 18000 ? (
-                                                <p className="text-xs text-red-500 font-semibold animate-pulse">⚠️ Metin çok uzun! Lütfen kısaltın.</p>
+                                                <p className="text-xs text-red-500 font-semibold animate-pulse">
+                                                    {isTr ? "⚠️ Metin çok uzun! Lütfen kısaltın." : "⚠️ Text is too long! Please shorten it."}
+                                                </p>
                                             ) : (
                                                 <p className="text-xs text-muted-foreground">&nbsp;</p>
                                             )}
-                                            <p className="text-xs text-muted-foreground text-right">{config.topic?.length || 0}/20000 chars</p>
+                                            <p className="text-xs text-muted-foreground text-right">
+                                                {config.topic?.length || 0}/20000 {isTr ? "karakter" : "chars"}
+                                            </p>
                                         </div>
                                         {errors.topic && <p className="text-red-500 text-sm">{errors.topic.message}</p>}
                                     </div>
@@ -297,7 +303,7 @@ export function AICreationWizard() {
 
                             {/* Content Type - Single Selection */}
                             <div className="space-y-3">
-                                <Label>Content Type</Label>
+                                <Label>{t("study.moduleTypes.title")}</Label>
                                 <div className="grid grid-cols-2 gap-4">
                                     {["FLASHCARD", "MC", "GAP", "TRUE_FALSE"].map((type) => (
                                         <div
@@ -321,14 +327,14 @@ export function AICreationWizard() {
                             <div className="space-y-3">
                                 <Label className="flex items-center gap-2">
                                     <Filter className="w-4 h-4 text-purple-500" />
-                                    AI Focus Mode
+                                    {isTr ? "AI Odak Modu" : "AI Focus Mode"}
                                 </Label>
                                 <div className="grid grid-cols-2 gap-3">
                                     {[
-                                        { id: 'auto', label: 'Auto (AI Kararı)', desc: 'AI metne en uygun stratejiyi seçer' },
-                                        { id: 'key_concepts', label: 'Key Concepts', desc: 'Sadece ana konseptleri / tanımları alır' },
-                                        { id: 'detailed', label: 'Detailed', desc: 'En ince detaylara kadar iner' },
-                                        { id: 'summary', label: 'Summary', desc: 'Yüksek seviye özet çıkarır' }
+                                        { id: 'auto', label: isTr ? 'Otomatik (AI Kararı)' : 'Auto (AI Choice)', desc: isTr ? 'AI metne en uygun stratejiyi seçer' : 'AI selects the best strategy for your text' },
+                                        { id: 'key_concepts', label: isTr ? 'Ana Kavramlar' : 'Key Concepts', desc: isTr ? 'Sadece ana konseptleri / tanımları alır' : 'Focuses on key concepts and definitions' },
+                                        { id: 'detailed', label: isTr ? 'Detaylı' : 'Detailed', desc: isTr ? 'En ince detaylara kadar iner' : 'Covers fine details thoroughly' },
+                                        { id: 'summary', label: isTr ? 'Özet' : 'Summary', desc: isTr ? 'Yüksek seviye özet çıkarır' : 'Produces a high-level summary' }
                                     ].map((mode) => (
                                         <div
                                             key={mode.id}
@@ -414,7 +420,9 @@ export function AICreationWizard() {
                                 <CardContent className="p-4 grid gap-1">
                                     <div className="flex justify-between items-start">
                                         <div className="flex gap-2">
-                                            <span className="text-xs font-bold px-2 py-1 bg-muted rounded uppercase tracking-wider">{item.type}</span>
+                                            <span className="text-xs font-bold px-2 py-1 bg-muted rounded tracking-wider">
+                                                {getModuleTypeLabel(item.type, language)}
+                                            </span>
                                             {item.sourceContext && (
                                                 <span className="text-xs flex items-center font-medium px-2 py-1 bg-blue-500/10 text-blue-600 rounded">
                                                     <BookOpen className="h-3 w-3 mr-1" /> {item.sourceContext}
@@ -438,11 +446,14 @@ export function AICreationWizard() {
                                         <div className="mt-2">
                                             <p className="font-medium">{item.content?.question}</p>
                                             <ul className="grid grid-cols-2 gap-2 mt-2 text-sm">
-                                                {(item.content?.options || []).map((opt: string, i: number) => (
-                                                    <li key={i} className={`p-2 rounded border ${opt === (item.content?.answer || item.content?.correct) ? 'bg-green-500/10 border-green-500/20 text-green-700 dark:text-green-400' : 'bg-muted/50'}`}>
-                                                        {opt}
-                                                    </li>
-                                                ))}
+                                                {(item.content?.options || []).map((opt: string, i: number) => {
+                                                    const correctOpt = item.content?.answer ?? item.content?.correctAnswer ?? item.content?.correct;
+                                                    return (
+                                                        <li key={i} className={`p-2 rounded border ${opt === correctOpt ? 'bg-green-500/10 border-green-500/20 text-green-700 dark:text-green-400' : 'bg-muted/50'}`}>
+                                                            {opt}
+                                                        </li>
+                                                    );
+                                                })}
                                             </ul>
                                         </div>
                                     )}
@@ -450,16 +461,23 @@ export function AICreationWizard() {
                                     {item.type === 'GAP' && (
                                         <div className="mt-2">
                                             <p className="font-medium bg-muted/30 p-3 rounded-md font-mono text-sm">{item.content?.text}</p>
-                                            <p className="text-xs text-muted-foreground mt-1">Answers: {(item.content?.answers || []).join(", ")}</p>
+                                            <p className="text-xs text-muted-foreground mt-1">
+                                                {isTr ? "Cevaplar:" : "Answers:"} {(item.content?.answers || []).join(", ")}
+                                            </p>
                                         </div>
                                     )}
 
-                                    {(item.type === 'TRUE_FALSE' || item.type === 'TF') && (
-                                        <div className="mt-2">
-                                            <p className="font-medium">{item.content?.statement || item.content?.question}</p>
-                                            <p className={`mt-1 font-bold ${(item.content?.answer || item.content?.correct)?.toString().toLowerCase() === 'true' ? 'text-green-500' : 'text-red-500'}`}>{String(item.content?.answer || item.content?.correct)}</p>
-                                        </div>
-                                    )}
+                                    {(item.type === 'TRUE_FALSE' || item.type === 'TF') && (() => {
+                                        const isTrueAnswer = resolveTrueFalseAnswer(item.content || {});
+                                        return (
+                                            <div className="mt-2">
+                                                <p className="font-medium">{item.content?.statement || item.content?.question}</p>
+                                                <p className={`mt-1 font-bold ${isTrueAnswer ? 'text-green-500' : 'text-red-500'}`}>
+                                                    {isTrueAnswer ? t("study.true") : t("study.false")}
+                                                </p>
+                                            </div>
+                                        );
+                                    })()}
 
                                 </CardContent>
                             </Card>

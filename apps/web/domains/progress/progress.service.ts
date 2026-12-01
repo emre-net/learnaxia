@@ -21,7 +21,7 @@ export class ProgressService {
             durationMs: number;
         }
     ) {
-        return await prisma.$transaction(async (tx) => {
+        const txResult = await prisma.$transaction(async (tx) => {
             // 1. Validate Session & Ownership
             const session = await tx.learningSession.findUnique({
                 where: { id: sessionId }
@@ -53,8 +53,22 @@ export class ProgressService {
                 }
             });
 
-            // 3. Update General Progress
+            // 3. Update General Progress & Dynamic Strength Score
             const isCorrect = data.quality >= 3;
+            const prevStrength = prevProgress?.strengthScore ?? 0;
+            const qualityFactor = Math.max(0.08, (data.quality / 5) * 0.22);
+            const nextStrength = Number(
+                Math.max(
+                    0,
+                    Math.min(
+                        1,
+                        isCorrect
+                            ? prevStrength + qualityFactor * (1 - prevStrength)
+                            : prevStrength * 0.55
+                    )
+                ).toFixed(4)
+            );
+
             await tx.itemProgress.upsert({
                 where: { userId_itemId: { userId, itemId } },
                 create: {
@@ -64,7 +78,7 @@ export class ProgressService {
                     correctCount: isCorrect ? 1 : 0,
                     wrongCount: isCorrect ? 0 : 1,
                     lastResult: isCorrect ? 'CORRECT' : 'WRONG',
-                    strengthScore: isCorrect ? 0.1 : 0, // Simple start
+                    strengthScore: isCorrect ? Math.max(0.15, qualityFactor) : 0,
                     lastReviewedAt: new Date()
                 },
                 update: {
@@ -72,13 +86,12 @@ export class ProgressService {
                     wrongCount: { increment: isCorrect ? 0 : 1 },
                     lastResult: isCorrect ? 'CORRECT' : 'WRONG',
                     contentHash: item.contentHash,
+                    strengthScore: nextStrength,
                     lastReviewedAt: new Date(),
-                    // Strength score logic would go here (simplified for now)
                 }
             });
 
             // 4. SM-2 Calculation (All card types now get SM-2)
-            // Originally FLASHCARD-only; expanded to all types for consistent scoring.
             const sm2Input: SM2Input = {
                 quality: data.quality,
                 lastInterval: prevSM2?.interval ?? SM2_CONFIG.initialInterval,
@@ -112,33 +125,45 @@ export class ProgressService {
                 });
             }
 
-            // 5. Scoring: StudySessionLog + ContentAdoptionLog (fire-and-forget)
             const { wasDue, wasOnTime, wasEarly } = isSm2OnTime(prevSM2?.nextReviewAt);
 
-            // Module sahibini bul (content adoption için)
             const moduleOwner = await tx.module.findUnique({
                 where: { id: item.moduleId },
                 select: { ownerId: true },
             });
 
-            void logCardResult({
+            return {
+                output,
+                telemetry: {
+                    moduleId: item.moduleId,
+                    ownerId: moduleOwner?.ownerId,
+                    isCorrect,
+                    wasDue,
+                    wasOnTime,
+                    wasEarly,
+                },
+            };
+        });
+
+        // 5. Commit sonrası awaited scoring telemetrisi (rollback durumunda orphan kayıt oluşmaz)
+        await Promise.allSettled([
+            logCardResult({
                 userId,
                 learningSessionId: sessionId,
-                moduleId: item.moduleId,
+                moduleId: txResult.telemetry.moduleId,
                 source: 'study',
                 itemId,
-                isCorrect,
+                isCorrect: txResult.telemetry.isCorrect,
                 durationMs: data.durationMs,
-                sm2WasDue: wasDue,
-                sm2WasOnTime: wasOnTime,
-                sm2WasEarly: wasEarly,
-            });
+                sm2WasDue: txResult.telemetry.wasDue,
+                sm2WasOnTime: txResult.telemetry.wasOnTime,
+                sm2WasEarly: txResult.telemetry.wasEarly,
+            }),
+            txResult.telemetry.ownerId && txResult.telemetry.ownerId !== userId
+                ? logContentAdoption(userId, txResult.telemetry.moduleId, txResult.telemetry.ownerId, txResult.telemetry.isCorrect)
+                : Promise.resolve(),
+        ]);
 
-            if (moduleOwner && moduleOwner.ownerId !== userId) {
-                void logContentAdoption(userId, item.moduleId, moduleOwner.ownerId, isCorrect);
-            }
-
-            return output;
-        });
+        return txResult.output;
     }
 }

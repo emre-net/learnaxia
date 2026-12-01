@@ -138,22 +138,38 @@ export async function logContentAdoption(
         // 3'ten fazla modül varsa farming şüphesi
         const counted = existingAdoptions < 3;
 
-        await prisma.contentAdoptionLog.upsert({
-            where: { moduleId_studentId: { moduleId, studentId } },
-            create: {
-                moduleId,
-                ownerId,
-                studentId,
-                cardsStudied: 1,
-                studentAccuracy: isCorrect ? 1 : 0,
-                counted,
-            },
-            update: {
-                cardsStudied: { increment: 1 },
-                lastStudyAt: new Date(),
-                studentAccuracy: isCorrect ? 1 : 0, // Son kart bazlı (yaklaşım)
-                counted, // Her güncellemede farming kontrolü yeniden yapılır
-            },
+        await prisma.$transaction(async (tx) => {
+            const existing = await tx.contentAdoptionLog.findUnique({
+                where: { moduleId_studentId: { moduleId, studentId } },
+                select: { id: true, cardsStudied: true, studentAccuracy: true },
+            });
+
+            if (!existing) {
+                await tx.contentAdoptionLog.create({
+                    data: {
+                        moduleId,
+                        ownerId,
+                        studentId,
+                        cardsStudied: 1,
+                        studentAccuracy: isCorrect ? 1 : 0,
+                        counted,
+                    },
+                });
+            } else {
+                const nextCards = existing.cardsStudied + 1;
+                const nextAccuracy =
+                    (existing.studentAccuracy * existing.cardsStudied + (isCorrect ? 1 : 0)) / nextCards;
+
+                await tx.contentAdoptionLog.update({
+                    where: { id: existing.id },
+                    data: {
+                        cardsStudied: nextCards,
+                        lastStudyAt: new Date(),
+                        studentAccuracy: Number(nextAccuracy.toFixed(4)),
+                        counted,
+                    },
+                });
+            }
         });
     } catch (err) {
         console.error('[SessionLogger] logContentAdoption failed:', err);

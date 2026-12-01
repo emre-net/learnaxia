@@ -18,7 +18,8 @@ interface ProfileHeaderProps {
 }
 
 export function ProfileHeader({ user, analyticsData }: ProfileHeaderProps) {
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
+    const isTr = language === "tr";
 
     return (
         <div className="relative mb-8">
@@ -63,14 +64,14 @@ export function ProfileHeader({ user, analyticsData }: ProfileHeaderProps) {
 
                 <div className="mb-4 flex-1 md:flex-none">
                     <div className="flex items-center gap-3 mb-1">
-                        <h2 className="text-3xl font-bold tracking-tight text-foreground">{user.name || user.handle || "Kullanıcı"}</h2>
+                        <h2 className="text-3xl font-bold tracking-tight text-foreground">{user.name || user.handle || t('common.user')}</h2>
                         <EditProfileDialog user={user} trigger={
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground">
                                 <Pencil className="h-4 w-4" />
                             </Button>
                         } />
                     </div>
-                    <p className="text-muted-foreground font-medium">@{user.handle || "kullanici"}</p>
+                    <p className="text-muted-foreground font-medium">@{user.handle || (isTr ? "kullanici" : "user")}</p>
                 </div>
 
                 {/* Desktop Stats */}
@@ -109,8 +110,8 @@ export function ProfileHeader({ user, analyticsData }: ProfileHeaderProps) {
                                         <span className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">{t('settings.duration')}</span>
                                         <span className="text-2xl font-black text-foreground tabular-nums">
                                             {(analyticsData.stats?.totalStudyMinutes ?? 0) > 60
-                                                ? `${Math.floor((analyticsData.stats?.totalStudyMinutes ?? 0) / 60)}h`
-                                                : `${analyticsData.stats?.totalStudyMinutes ?? 0}m`}
+                                                ? `${Math.floor((analyticsData.stats?.totalStudyMinutes ?? 0) / 60)}${isTr ? 'sa' : 'h'}`
+                                                : `${analyticsData.stats?.totalStudyMinutes ?? 0}${isTr ? 'dk' : 'm'}`}
                                         </span>
                                     </div>
                                 </motion.div>

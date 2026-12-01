@@ -4,8 +4,11 @@ import { useNotes } from "@/hooks/use-notes";
 import { BlockEditor } from "@/components/notes/block-editor";
 import { Input } from "@/components/ui/input";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Save, X, Globe, Lock } from "lucide-react";
+import { Save, X, Globe, Lock, Trash2 } from "lucide-react";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/components/ui/use-toast";
 
 interface NoteEditorProps {
     moduleId?: string;
@@ -17,7 +20,10 @@ interface NoteEditorProps {
 }
 
 export function NoteEditor({ moduleId, itemId, existingNote, readOnly = false, onClose, onSaved }: NoteEditorProps) {
-    const { createNote, updateNote } = useNotes();
+    const { createNote, updateNote, deleteNote, isDeleting } = useNotes();
+    const router = useRouter();
+    const queryClient = useQueryClient();
+    const { toast } = useToast();
     const [noteId, setNoteId] = useState<string | undefined>(existingNote?.id);
     const [title, setTitle] = useState(existingNote?.title || "");
     const [content, setContent] = useState(existingNote?.content || "");
@@ -108,6 +114,34 @@ export function NoteEditor({ moduleId, itemId, existingNote, readOnly = false, o
                 </div>
 
                 <div className="flex items-center gap-2">
+                    {!readOnly && noteId && (
+                        <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => {
+                                if (!confirm("Bu notu kalıcı olarak silmek istediğinize emin misiniz?")) return;
+                                deleteNote(noteId, {
+                                    onSuccess: () => {
+                                        queryClient.invalidateQueries({ queryKey: ["library-notes"] });
+                                        toast({ title: "Silindi", description: "Not kalıcı olarak silindi." });
+                                        if (onClose) {
+                                            onClose();
+                                        } else {
+                                            router.push("/dashboard/library?tab=notes");
+                                        }
+                                    },
+                                    onError: () => {
+                                        toast({ title: "Hata", description: "Not silinemedi.", variant: "destructive" });
+                                    }
+                                });
+                            }}
+                            aria-label="Notu Sil"
+                            className="p-2 hover:bg-rose-500/10 rounded-full transition-colors text-zinc-400 hover:text-rose-400 disabled:opacity-50"
+                        >
+                            <Trash2 className="h-4 w-4" />
+                        </button>
+                    )}
+
                     {!readOnly && (
                         <button
                             type="button"

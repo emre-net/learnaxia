@@ -27,6 +27,7 @@ type ModuleData = {
     ownerId?: string;
     owner?: { id?: string; name: string; handle?: string; image: string | null };
     _count: { items: number };
+    items?: { id: string }[];
     createdAt: string;
 };
 
@@ -38,6 +39,7 @@ type CollectionData = {
     ownerId?: string;
     owner?: { id?: string; name: string; handle?: string; image: string | null };
     _count: { items: number };
+    items?: { id: string }[];
     createdAt: string;
 };
 
@@ -266,7 +268,7 @@ export default function LibraryScreen() {
                 <View style={styles.footerInfo}>
                     <Ionicons name="albums-outline" size={15} color="#94A3B8" />
                     <Text style={styles.footerInfoText}>
-                        {item._count?.items || 0} {t('library.items', language)}
+                        {item._count?.items ?? item.items?.length ?? 0} {t('library.items', language)}
                     </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={16} color="#71717A" />

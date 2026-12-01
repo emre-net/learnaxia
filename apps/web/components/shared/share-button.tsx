@@ -102,14 +102,14 @@ export function ShareButton({ type, id, title }: ShareButtonProps) {
                     <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 rounded-full bg-white/50 dark:bg-zinc-800/50 hover:bg-white dark:hover:bg-zinc-700 backdrop-blur border border-zinc-200/50 dark:border-zinc-700/50 shadow-sm transition-all duration-300 group/share"
+                        className="h-8 w-8 rounded-full bg-[#18181b]/90 hover:bg-zinc-800 backdrop-blur border border-white/[0.08] shadow-sm transition-all duration-300 group/share"
                         title="Paylaş"
                     >
-                        <Share2 className="h-4 w-4 text-zinc-600 dark:text-zinc-400 group-hover/share:text-primary transition-colors" />
+                        <Share2 className="h-4 w-4 text-zinc-400 group-hover/share:text-primary transition-colors" />
                     </Button>
                 </DialogTrigger>
                 <DialogContent
-                    className="sm:max-w-[425px] rounded-[2rem] border-white/10 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-2xl shadow-2xl overflow-hidden p-0"
+                    className="sm:max-w-[425px] rounded-[2rem] border-white/10 bg-[#121215]/95 backdrop-blur-2xl shadow-2xl overflow-hidden p-0 text-[#f4f4f5]"
                 >
                     <div className="p-6 pb-2">
                         <DialogHeader>

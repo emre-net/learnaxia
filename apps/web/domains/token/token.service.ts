@@ -192,16 +192,40 @@ export class TokenService {
                 now
             );
 
-            await tx.tokenTransaction.create({
-                data: {
-                    userId,
-                    amount: -cost,
-                    balanceAfter: nextSummary.totalAvailable,
-                    source: fromBonus > 0 && fromDaily === 0 ? "BONUS_SPEND" : "DAILY_FREE",
-                    action,
-                    metadata: (metadata || undefined) as Prisma.InputJsonValue | undefined,
-                },
-            });
+            if (fromDaily > 0 && fromBonus > 0) {
+                const afterDailyBalance = nextSummary.totalAvailable + fromBonus;
+                await tx.tokenTransaction.createMany({
+                    data: [
+                        {
+                            userId,
+                            amount: -fromDaily,
+                            balanceAfter: afterDailyBalance,
+                            source: "DAILY_FREE",
+                            action,
+                            metadata: { ...(metadata || {}), split: "DAILY_PART", fromDaily, fromBonus } as Prisma.InputJsonValue,
+                        },
+                        {
+                            userId,
+                            amount: -fromBonus,
+                            balanceAfter: nextSummary.totalAvailable,
+                            source: "BONUS_SPEND",
+                            action,
+                            metadata: { ...(metadata || {}), split: "BONUS_PART", fromDaily, fromBonus } as Prisma.InputJsonValue,
+                        },
+                    ],
+                });
+            } else {
+                await tx.tokenTransaction.create({
+                    data: {
+                        userId,
+                        amount: -cost,
+                        balanceAfter: nextSummary.totalAvailable,
+                        source: fromBonus > 0 ? "BONUS_SPEND" : "DAILY_FREE",
+                        action,
+                        metadata: (metadata || undefined) as Prisma.InputJsonValue | undefined,
+                    },
+                });
+            }
 
             return {
                 action,
@@ -293,6 +317,7 @@ export class TokenService {
         credited: boolean;
         duplicate?: boolean;
         capReached?: boolean;
+        userMissing?: boolean;
         wallet?: TokenBalanceSummary;
     }> {
         const { userId, transactionId, rewardAmount, metadata } = params;
@@ -321,7 +346,7 @@ export class TokenService {
 
             const row = rows[0];
             if (!row) {
-                throw new Error("User not found");
+                return { credited: false, userMissing: true };
             }
 
             const adsToday = row.dailyAdResetAt < todayStart ? 0 : Math.max(0, row.dailyAdRewardsCount);
@@ -391,7 +416,7 @@ export class TokenService {
 
             const row = rows[0];
             if (!row) {
-                throw new Error("User not found");
+                throw new Error("Target user not found");
             }
 
             const nextBonus = Math.min(

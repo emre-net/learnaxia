@@ -6,10 +6,10 @@
     "orientation": "portrait",
     "icon": "./assets/images/logo.png",
     "scheme": "learnaxia",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "updates": {
-      "enabled": true,
-      "checkAutomatically": "ON_LOAD",
+      "enabled": false,
+      "checkAutomatically": "NEVER",
       "fallbackToCacheTimeout": 0
     },
     "jsEngine": "hermes",
@@ -17,7 +17,10 @@
     "ios": {
       "bundleIdentifier": "com.learnaxia.app",
       "buildNumber": "1",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Soru çözmek ve görsel yüklemek için fotoğraf kitaplığınıza erişim gerekiyor."
+      }
     },
     "android": {
       "versionCode": 1,
@@ -27,7 +30,11 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "package": "com.learnaxia.app"
+      "package": "com.learnaxia.app",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
       "output": "static",
@@ -51,7 +58,16 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Soru çözmek için kameraya erişim gerekiyor."
+          "cameraPermission": "Soru çözmek için kameraya erişim gerekiyor.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Soru çözmek ve çalışma görseli yüklemek için fotoğraf kitaplığınıza erişim gerekiyor.",
+          "microphonePermission": false
         }
       ],
       [
