@@ -4,7 +4,7 @@ import { AIProvider, AIResponseItem, VisionResult, AIError, SyllabusItem } from 
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 
-import { EvaluationSchema, VisionSchema, SlideGenerationSchema, SlideGeneration } from "@learnaxia/shared";
+import { EvaluationSchema, VisionSchema, SlideGenerationSchema, SlideGeneration, resolveTrueFalseAnswer } from "@learnaxia/shared";
 
 const ProviderGenerationSchema = z.object({
     items: z.array(z.any()),
@@ -165,15 +165,10 @@ export class OpenAIAIProvider implements AIProvider {
                         };
                     } else if (itemType === 'TRUE_FALSE') {
                         const statement = String(content.statement || content.question || content.prompt || '').trim();
-                        let answer = "True";
-                        if (content.answer !== undefined) {
-                            answer = String(content.answer).toLowerCase() === 'true' ? "True" : "False";
-                        } else if (content.correctAnswer !== undefined) {
-                            answer = content.correctAnswer === true || String(content.correctAnswer).toLowerCase() === 'true' ? "True" : "False";
-                        }
+                        const isTrue = resolveTrueFalseAnswer(content);
                         content = {
                             statement,
-                            answer,
+                            answer: isTrue ? "True" : "False",
                             explanation: content.explanation ? String(content.explanation).trim() : undefined
                         };
                     } else if (itemType === 'GAP') {
@@ -348,7 +343,10 @@ export class OpenAIAIProvider implements AIProvider {
                     temperature: 0.5,
                 });
 
-                currentNote = response.choices[0].message.content || "";
+                currentNote = (response.choices[0].message.content || "")
+                    .replace(/^\s*```(?:html)?\s*/i, "")
+                    .replace(/\s*```\s*$/i, "")
+                    .trim();
 
                 if (attempt === MAX_RETRIES) break;
 

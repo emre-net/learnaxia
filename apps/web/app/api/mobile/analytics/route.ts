@@ -109,7 +109,10 @@ export async function GET(req: Request) {
 
 
         const suggestions = await prisma.userModuleLibrary.findMany({
-            where: { userId },
+            where: {
+                userId,
+                module: { status: { not: 'ARCHIVED' } },
+            },
             include: {
                 module: {
                     include: {

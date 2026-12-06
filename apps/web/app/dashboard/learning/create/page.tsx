@@ -6,6 +6,7 @@ import { BookOpen, Sparkles, BrainCircuit, UploadCloud, CheckCircle2, XCircle, P
 import { BrandLoader } from "@/components/ui/brand-loader"
 
 import { useToast } from "@/components/ui/use-toast"
+import { useTranslation } from "@/lib/i18n/i18n"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -30,7 +31,9 @@ interface SyllabusItem {
 export default function CreateLearningPlanPage() {
     const router = useRouter()
     const { toast } = useToast()
+    const { language } = useTranslation()
     const fileInputRef = useRef<HTMLInputElement>(null)
+    const [walletRefresh, setWalletRefresh] = useState(0)
 
     const [isLoading, setIsLoading] = useState(false)
     const [isExtracting, setIsExtracting] = useState(false)
@@ -113,6 +116,7 @@ export default function CreateLearningPlanPage() {
                     goal,
                     depth,
                     sourceContent: sourceContent || undefined,
+                    language: language || "tr",
                 })
             })
 
@@ -141,6 +145,7 @@ export default function CreateLearningPlanPage() {
             setStep("input")
         } finally {
             setIsLoading(false)
+            setWalletRefresh((n) => n + 1)
         }
     }
 
@@ -166,7 +171,7 @@ export default function CreateLearningPlanPage() {
                     depth,
                     instruction,
                     syllabus,
-                    language: "tr"
+                    language: language || "tr"
                 })
             });
 
@@ -189,6 +194,7 @@ export default function CreateLearningPlanPage() {
             });
         } finally {
             setIsLoading(false);
+            setWalletRefresh((n) => n + 1);
         }
     }
 
@@ -261,7 +267,7 @@ export default function CreateLearningPlanPage() {
                     </p>
                 </div>
 
-                <TokenWalletCard compact refreshSignal={syllabus.length} />
+                <TokenWalletCard compact refreshSignal={walletRefresh} />
 
                 {errorMsg && (
                     <Alert variant="destructive" className="bg-rose-500/10 border-rose-500/30 text-rose-300 rounded-2xl">

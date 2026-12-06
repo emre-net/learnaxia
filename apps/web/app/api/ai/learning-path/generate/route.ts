@@ -17,7 +17,7 @@ const GeneratePathSchema = z.object({
 
 export async function POST(req: Request) {
     try {
-        const rawBody = await req.json();
+        const rawBody = await req.json().catch(() => null);
         const parsed = GeneratePathSchema.safeParse(rawBody);
         if (!parsed.success) {
             return NextResponse.json(

@@ -14,6 +14,7 @@ import { TokenWalletCard } from "@/components/tokens/token-wallet-card"
 
 export default function AiNotePage() {
     const [status, setStatus] = useState<"IDLE" | "EXTRACTING" | "GENERATING">("IDLE");
+    const [walletRefresh, setWalletRefresh] = useState(0);
     const { toast } = useToast();
     const router = useRouter();
     const { t, language } = useTranslation();
@@ -77,6 +78,7 @@ export default function AiNotePage() {
             setStatus("IDLE");
         } finally {
             e.target.value = '';
+            setWalletRefresh((n) => n + 1);
         }
     };
 
@@ -106,7 +108,7 @@ export default function AiNotePage() {
                 </div>
             </motion.div>
 
-            <TokenWalletCard compact />
+            <TokenWalletCard compact refreshSignal={walletRefresh} />
 
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
                 <motion.div

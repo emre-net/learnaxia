@@ -33,11 +33,11 @@ interface LeaderboardResponse {
     total: number;
 }
 
-function formatMomentum(n?: number): string {
+function formatMomentum(n?: number, isTr = true): string {
     if (n == null || isNaN(n)) return '0';
     if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
     if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-    return n.toLocaleString('tr-TR');
+    return n.toLocaleString(isTr ? 'tr-TR' : 'en-US');
 }
 
 export default function LeaderboardScreen() {
@@ -147,7 +147,7 @@ export default function LeaderboardScreen() {
                 </View>
 
                 <View style={styles.scoreContainer}>
-                    <Text style={styles.momentumValue}>{formatMomentum(item.momentum)}</Text>
+                    <Text style={styles.momentumValue}>{formatMomentum(item.momentum, isTr)}</Text>
                     <Text style={styles.momentumLabel}>pts</Text>
                 </View>
             </View>

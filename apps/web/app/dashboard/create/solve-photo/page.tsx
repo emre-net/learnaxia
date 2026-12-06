@@ -48,6 +48,7 @@ function SolvePhotoContent() {
     const [file, setFile] = useState<File | null>(null);
     const [preview, setPreview] = useState<string | null>(null);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const [walletRefresh, setWalletRefresh] = useState(0);
     const [result, setResult] = useState<{ id?: string; questionText: string; solution: string } | null>(null);
     const [note, setNote] = useState("");
     const [isSaving, setIsSaving] = useState(false);
@@ -115,6 +116,7 @@ function SolvePhotoContent() {
             setError(t("solvePhoto.errors.generic"));
         } finally {
             setIsAnalyzing(false);
+            setWalletRefresh((n) => n + 1);
         }
     };
 
@@ -180,7 +182,7 @@ function SolvePhotoContent() {
                 </div>
             </div>
 
-            <TokenWalletCard compact refreshSignal={result ? 1 : 0} />
+            <TokenWalletCard compact refreshSignal={walletRefresh} />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 {/* Upload Section */}

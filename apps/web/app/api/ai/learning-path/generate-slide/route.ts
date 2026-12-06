@@ -3,6 +3,7 @@ import { getMobileUser } from "@/lib/auth/mobile-jwt";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { OpenAIAIProvider } from "@/domains/ai/openai.provider";
 import { InsufficientTokensError, insufficientTokensResponse, withTokenCharge } from "@/domains/token/token.service";
 
@@ -35,12 +36,21 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const body = await req.json();
+        const body = await req.json().catch(() => null);
         const parsed = GenerateSlideSchema.safeParse(body);
         if (!parsed.success) {
             return NextResponse.json({ error: "Invalid request payload", details: parsed.error.issues }, { status: 400 });
         }
         const { journeyId, topic, depth, language, item } = parsed.data;
+
+        const rateLimitResult = await checkRateLimit({
+            key: `ai-journey-slide:${userId}`,
+            limit: 60,
+            windowMs: 60 * 60 * 1000,
+        });
+        if (!rateLimitResult.allowed) {
+            return NextResponse.json({ error: "Saatlik slayt üretim limitinize ulaştınız. Lütfen bekleyin." }, { status: 429 });
+        }
 
         // Verify ownership
         const userLibrary = await prisma.userJourneyLibrary.findFirst({

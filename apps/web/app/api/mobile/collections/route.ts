@@ -30,7 +30,7 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const body = await req.json();
+        const body = await req.json().catch(() => null);
         const validatedData = CreateCollectionSchema.parse(body);
 
         const collection = await CollectionService.create(user.id, {
@@ -46,6 +46,9 @@ export async function POST(req: Request) {
     } catch (error) {
         if (error instanceof z.ZodError) {
             return NextResponse.json({ error: "Validation Error", details: error.issues }, { status: 400 });
+        }
+        if (error instanceof Error && error.message.startsWith("BadRequest:")) {
+            return NextResponse.json({ error: error.message.replace(/^BadRequest:\s*/, "") }, { status: 400 });
         }
         console.error("Create Mobile Collection Error:", error);
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

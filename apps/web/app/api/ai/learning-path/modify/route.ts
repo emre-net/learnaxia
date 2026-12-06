@@ -4,6 +4,7 @@ export const maxDuration = 60;
 import { auth } from "@/auth";
 import { getMobileUser } from "@/lib/auth/mobile-jwt";
 import { AIService } from "@/domains/ai/ai.service";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { InsufficientTokensError, insufficientTokensResponse, withTokenCharge } from "@/domains/token/token.service";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -34,6 +35,15 @@ export async function POST(req: Request) {
 
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
+        const rateLimitResult = await checkRateLimit({
+            key: `ai-journey-modify:${userId}`,
+            limit: 20,
+            windowMs: 60 * 60 * 1000,
+        });
+        if (!rateLimitResult.allowed) {
+            return NextResponse.json({ error: "Saatlik müfredat düzenleme limitinize ulaştınız. Lütfen bekleyin." }, { status: 429 });
         }
 
         const body = await req.json().catch(() => null);

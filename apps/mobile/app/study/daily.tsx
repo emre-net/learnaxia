@@ -79,6 +79,7 @@ export default function DailyStudyScreen() {
     const [correctCount, setCorrectCount] = useState(0);
     const [totalAnswered, setTotalAnswered] = useState(0);
     const gradingLockRef = useRef(false);
+    const answeredItemIdsRef = useRef<Set<string>>(new Set());
 
     useEffect(() => {
         if (loading || sessionComplete || !showTimer) return;
@@ -94,8 +95,9 @@ export default function DailyStudyScreen() {
                     : await api.post('/mobile/study/start-daily');
                 if (sessionRes.data?.items && sessionRes.data.items.length > 0) {
                     const resolvedTitle = collectionId
-                        ? (paramTitle || sessionRes.data.collection?.title || (isTr ? 'Koleksiyon Çalışması' : 'Collection Study'))
+                        ? (paramTitle || sessionRes.data.collectionTitle || sessionRes.data.collection?.title || (isTr ? 'Koleksiyon Çalışması' : 'Collection Study'))
                         : (t('dashboard.dailyReview.title', language) || 'Günlük Tekrar');
+                    answeredItemIdsRef.current.clear();
                     setStudyModule({
                         title: resolvedTitle,
                         items: sessionRes.data.items,
@@ -127,10 +129,17 @@ export default function DailyStudyScreen() {
     const logItemAnswer = useCallback(
         (quality: number) => {
             const isCorrect = quality >= 3;
+            const item = studyModule?.items?.[currentIndex];
+            if (item?.id && answeredItemIdsRef.current.has(item.id)) {
+                return isCorrect;
+            }
+            if (item?.id) {
+                answeredItemIdsRef.current.add(item.id);
+            }
+
             setTotalAnswered((prev) => prev + 1);
             if (isCorrect) setCorrectCount((prev) => prev + 1);
 
-            const item = studyModule?.items?.[currentIndex];
             const targetSessionId =
                 (item?.moduleId && sessionMap[item.moduleId]) ||
                 item?.sessionId ||

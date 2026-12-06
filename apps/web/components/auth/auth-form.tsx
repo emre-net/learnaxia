@@ -35,6 +35,7 @@ export function AuthForm() {
     const router = useRouter()
     const { toast } = useToast()
     const [isResetting, setIsResetting] = React.useState(false)
+    const [isResending, setIsResending] = React.useState(false)
     const [showPassword, setShowPassword] = React.useState(false)
 
     const initialTab = searchParams.get("tab") === "register" ? "register" : "login"
@@ -163,6 +164,43 @@ export function AuthForm() {
         }
     }
 
+    const handleResendVerification = async () => {
+        const email = loginForm.getValues("email")
+        if (!email || !email.includes("@")) {
+            toast({
+                title: "E-posta gerekli",
+                description: "Lütfen yukarıdaki E-Posta alanına geçerli bir adres yazın ve tekrar deneyin.",
+                variant: "destructive"
+            })
+            return
+        }
+
+        setIsResending(true)
+        try {
+            const res = await fetch("/api/auth/resend-verification", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: email.trim().toLowerCase() })
+            })
+
+            const data = await res.json().catch(() => ({}))
+            if (!res.ok) throw new Error(data.error || "Doğrulama e-postası gönderilemedi.")
+
+            toast({
+                title: "Doğrulama Bağlantısı Gönderildi",
+                description: data.success || "E-posta adresiniz doğrulanmamışsa yeni bir doğrulama bağlantısı gönderildi.",
+            })
+        } catch (err: any) {
+            toast({
+                title: "İşlem Başarısız",
+                description: err.message || "Doğrulama e-postası gönderilemedi.",
+                variant: "destructive"
+            })
+        } finally {
+            setIsResending(false)
+        }
+    }
+
     const inputClass =
         "pl-12 h-[54px] bg-[#18181b] border-zinc-800 text-zinc-100 placeholder:text-zinc-500 rounded-2xl focus:border-sky-400 focus:ring-1 focus:ring-sky-400/40 transition-all font-medium text-base"
 
@@ -181,7 +219,19 @@ export function AuthForm() {
                 {error && (
                     <Alert variant="destructive" className="bg-red-500/10 border border-red-500/30 py-2.5 px-3 rounded-xl">
                         <AlertCircle className="h-4 w-4 text-red-400" />
-                        <AlertDescription className="text-red-400 text-xs ml-2 font-medium">{error}</AlertDescription>
+                        <AlertDescription className="text-red-400 text-xs ml-2 font-medium space-y-1">
+                            <div>{error}</div>
+                            {activeTab === "login" && (
+                                <button
+                                    type="button"
+                                    onClick={handleResendVerification}
+                                    disabled={isResending}
+                                    className="text-sky-400 hover:text-sky-300 underline underline-offset-2 font-semibold bg-transparent border-none p-0 cursor-pointer"
+                                >
+                                    {isResending ? "Gönderiliyor..." : "E-postanı doğrulamadın mı? Tekrar gönder"}
+                                </button>
+                            )}
+                        </AlertDescription>
                     </Alert>
                 )}
                 {success && (

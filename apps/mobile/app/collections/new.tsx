@@ -11,7 +11,7 @@ import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import api from '@/lib/api';
-import { CATEGORIES, MAIN_CATEGORIES } from '@learnaxia/shared';
+import { CATEGORIES, MAIN_CATEGORIES, extractApiErrorMessage } from '@learnaxia/shared';
 
 export default function NewCollectionScreen() {
     const router = useRouter();
@@ -71,8 +71,8 @@ export default function NewCollectionScreen() {
                 router.back();
             }
         } catch (error) {
-            console.error('[NewCollectionScreen] Error saving collection:', error);
-            Alert.alert('Hata', 'Koleksiyon oluşturulurken bir sorun oluştu.');
+            if (__DEV__) console.error('[NewCollectionScreen] Error saving collection:', error);
+            Alert.alert('Hata', extractApiErrorMessage(error, 'Koleksiyon oluşturulurken bir sorun oluştu.'));
             setSaving(false);
         }
     };

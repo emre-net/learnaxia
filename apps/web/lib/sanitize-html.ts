@@ -39,9 +39,18 @@ const EVENT_HANDLER_PATTERN = /^on/i;
 // Dangerous protocols in href/src
 const DANGEROUS_PROTOCOL = /^(javascript|vbscript|data):/i;
 
+const DROP_WITH_CONTENT_TAGS = new Set([
+    'script', 'style', 'iframe', 'object', 'embed', 'svg', 'form', 'base', 'noscript', 'template',
+]);
+
 function sanitizeNode(node: Element): void {
-    // Tehlikeli veya izin verilmeyen tagları unwrap etmeden önce alt elementleri temizle
     const tagName = node.tagName.toLowerCase();
+    if (DROP_WITH_CONTENT_TAGS.has(tagName)) {
+        node.remove();
+        return;
+    }
+
+    // İzin verilmeyen zararsız tagları unwrap etmeden önce alt elementleri temizle
     if (!ALLOWED_TAGS.has(tagName)) {
         Array.from(node.children).forEach(child => sanitizeNode(child as Element));
         node.replaceWith(...Array.from(node.childNodes));

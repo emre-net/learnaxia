@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { auth } from '@/auth';
 import prisma from '@/lib/prisma';
 import { getMobileUser } from '@/lib/auth/mobile-jwt';
 import { mergeUserSettings } from '@/lib/user-settings';
@@ -11,10 +12,19 @@ interface RouteParams {
 
 export async function POST(req: Request, { params }: RouteParams) {
     try {
-        const user = await getMobileUser(req);
+        let userId: string | undefined;
+        const mobileUser = await getMobileUser(req);
+        if (mobileUser?.id) {
+            userId = mobileUser.id;
+        } else {
+            const session = await auth();
+            if (session?.user?.id) {
+                userId = session.user.id;
+            }
+        }
         const { id } = await params;
 
-        if (!user) {
+        if (!userId) {
             return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
         }
 
@@ -27,8 +37,8 @@ export async function POST(req: Request, { params }: RouteParams) {
             where: {
                 id,
                 OR: [
-                    { userId: user.id },
-                    { userLibrary: { some: { userId: user.id } } }
+                    { userId },
+                    { userLibrary: { some: { userId } } }
                 ]
             },
             select: { id: true }
@@ -43,7 +53,7 @@ export async function POST(req: Request, { params }: RouteParams) {
                 where: { id },
                 data: { updatedAt: new Date() }
             }),
-            mergeUserSettings(user.id, (curr) => ({
+            mergeUserSettings(userId, (curr) => ({
                 ...curr,
                 journeyProgress: {
                     ...(curr.journeyProgress || {}),

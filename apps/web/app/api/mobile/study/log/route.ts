@@ -33,6 +33,17 @@ export async function POST(req: Request) {
         if (error instanceof z.ZodError) {
             return NextResponse.json({ message: 'Invalid Request', details: error.issues }, { status: 400 });
         }
+        if (error instanceof Error) {
+            if (error.message === 'Session not found' || error.message === 'Item not found') {
+                return NextResponse.json({ message: error.message }, { status: 404 });
+            }
+            if (error.message === 'Unauthorized Session Access') {
+                return NextResponse.json({ message: error.message }, { status: 403 });
+            }
+            if (error.message === 'Item does not belong to this session') {
+                return NextResponse.json({ message: error.message }, { status: 400 });
+            }
+        }
         console.error('Mobile Log Result Error:', error);
         return NextResponse.json({ message: 'Internal server error' }, { status: 500 });
     }

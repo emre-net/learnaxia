@@ -16,7 +16,7 @@ export async function POST(req: Request) {
         }
 
         const rateLimit = await checkRateLimit({
-            key: `ai-solve-photo:${user.id}`,
+            key: `mobile-ai-solve-photo:${user.id}`,
             limit: 5,
             windowMs: 60 * 1000,
         });
@@ -25,11 +25,14 @@ export async function POST(req: Request) {
         }
 
         const formData = await req.formData();
-        const file = formData.get("file") as File;
+        const file = formData.get("file") as File | null;
         const thumbnailRaw = formData.get("thumbnail");
 
         if (!file) {
             return NextResponse.json({ message: 'No file provided' }, { status: 400 });
+        }
+        if (file.type && !file.type.startsWith('image/')) {
+            return NextResponse.json({ message: 'Invalid file type. Please upload an image.' }, { status: 400 });
         }
 
         const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB

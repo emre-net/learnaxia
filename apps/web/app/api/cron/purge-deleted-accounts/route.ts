@@ -38,11 +38,41 @@ async function handlePurge(req: Request) {
                     await tx.weaknessReport.deleteMany({ where: { userId: u.id } });
                     await tx.pDFAsset.deleteMany({ where: { userId: u.id } });
                     await tx.paymentMethod.deleteMany({ where: { userId: u.id } });
+                    await tx.invoice.deleteMany({
+                        where: { subscription: { userId: u.id } },
+                    });
+                    await tx.subscription.deleteMany({ where: { userId: u.id } });
+                    await tx.mobileRefreshToken.updateMany({
+                        where: { userId: u.id },
+                        data: { replacedByTokenId: null },
+                    });
                     await tx.collection.deleteMany({ where: { ownerId: u.id } });
+
+                    const ownedModules = await tx.module.findMany({
+                        where: { ownerId: u.id },
+                        select: { id: true },
+                    });
+                    const ownedModuleIds = ownedModules.map((m) => m.id);
+                    if (ownedModuleIds.length > 0) {
+                        await tx.module.updateMany({
+                            where: { sourceModuleId: { in: ownedModuleIds } },
+                            data: { sourceModuleId: null },
+                        });
+                    }
+
+                    const thirdPartyForks = await tx.module.findMany({
+                        where: { creatorId: u.id, ownerId: { not: u.id } },
+                        select: { id: true, ownerId: true },
+                    });
+                    for (const fork of thirdPartyForks) {
+                        await tx.module.update({
+                            where: { id: fork.id },
+                            data: { creatorId: fork.ownerId },
+                        });
+                    }
+
                     await tx.module.deleteMany({
-                        where: {
-                            OR: [{ ownerId: u.id }, { creatorId: u.id }],
-                        },
+                        where: { ownerId: u.id },
                     });
                     await tx.user.delete({ where: { id: u.id } });
                 });

@@ -110,8 +110,8 @@ export default function AnalyticsScreen() {
                 <View style={styles.errorIconWrapper}>
                     <MaterialIcons name="wifi-off" size={40} color="#71717A" />
                 </View>
-                <Text style={styles.errorTitle}>Analitik Yüklenemedi</Text>
-                <Text style={styles.errorDesc}>İnternet bağlantınızı kontrol edin</Text>
+                <Text style={styles.errorTitle}>{isTr ? 'Analitik Yüklenemedi' : 'Failed to Load Analytics'}</Text>
+                <Text style={styles.errorDesc}>{isTr ? 'İnternet bağlantınızı kontrol edin' : 'Please check your internet connection'}</Text>
                 <TouchableOpacity
                     style={styles.retryButton}
                     onPress={() => {

@@ -25,7 +25,7 @@ export async function GET() {
                 settings: true,
                 _count: {
                     select: {
-                        createdModules: true,
+                        createdModules: { where: { status: { not: "ARCHIVED" } } },
                         collections: true,
                         notes: true,
                         learningJourneys: true,

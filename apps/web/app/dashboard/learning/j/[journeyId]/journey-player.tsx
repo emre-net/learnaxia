@@ -246,7 +246,8 @@ export function JourneyPlayer({ initialJourney }: { initialJourney: LearningJour
     }
 
     // Slide Ready
-    const progressPercentage = ((currentSlideIndex + 1) / totalExpectedSlides) * 100;
+    const totalSlidesCount = Math.max(1, totalExpectedSlides || journey.slides?.length || 1);
+    const progressPercentage = ((currentSlideIndex + 1) / totalSlidesCount) * 100;
 
     return (
         <div ref={scrollContainerRef} className="fixed inset-0 z-[100] bg-[#09090b] text-[#f4f4f5] overflow-y-auto flex flex-col">

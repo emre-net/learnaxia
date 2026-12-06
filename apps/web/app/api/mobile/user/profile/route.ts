@@ -25,7 +25,7 @@ export async function GET(req: Request) {
                 createdAt: true,
                 _count: {
                     select: {
-                        createdModules: true,
+                        createdModules: { where: { status: { not: "ARCHIVED" } } },
                         collections: true,
                         notes: true,
                         learningJourneys: true,
@@ -105,7 +105,7 @@ export async function PATCH(req: Request) {
                 createdAt: true,
                 _count: {
                     select: {
-                        createdModules: true,
+                        createdModules: { where: { status: { not: "ARCHIVED" } } },
                         collections: true,
                         notes: true,
                         learningJourneys: true,

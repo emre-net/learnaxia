@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { randomBytes } from "crypto";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { sendPasswordResetEmail } from "@/lib/mail";
+import { ForgotPasswordSchema } from "@learnaxia/shared";
 
 export async function POST(req: Request) {
     try {
@@ -18,13 +19,16 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'Çok fazla istek gönderdiniz. Lütfen 1 dakika bekleyin.' }, { status: 429 });
         }
 
-        const { email } = await req.json();
-
-        if (!email || typeof email !== "string") {
-            return NextResponse.json({ error: "E-posta adresi gereklidir." }, { status: 400 });
+        const rawBody = await req.json().catch(() => null);
+        const parsed = ForgotPasswordSchema.safeParse(rawBody);
+        if (!parsed.success) {
+            return NextResponse.json(
+                { error: parsed.error.issues[0]?.message || "Geçerli bir e-posta adresi gereklidir." },
+                { status: 400 }
+            );
         }
 
-        const normalizedEmail = email.trim().toLowerCase();
+        const normalizedEmail = parsed.data.email.toLowerCase();
 
         const user = await prisma.user.findUnique({
             where: { email: normalizedEmail },
