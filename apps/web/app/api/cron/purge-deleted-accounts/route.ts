@@ -83,11 +83,16 @@ async function handlePurge(req: Request) {
             }
         }
 
+        const expiredRateLimits = await prisma.apiRateLimit.deleteMany({
+            where: { resetAt: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+        }).catch(() => ({ count: 0 }));
+
         return NextResponse.json({
             ok: true,
             candidates: expiredUsers.length,
             purged,
             failed,
+            expiredRateLimitsCleaned: expiredRateLimits.count,
         });
     } catch (error) {
         console.error("[Cron purge-deleted-accounts] Fatal error:", error);

@@ -3,6 +3,8 @@ export const maxDuration = 60;
 
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { isAdminUser } from "@/lib/auth/is-admin";
+import { timingSafeEqual } from "crypto";
 import { z } from "zod";
 import { OfficialModuleGeneratorService, QuestionType } from "@/domains/ai/official-generator.service";
 
@@ -13,25 +15,30 @@ const RequestSchema = z.object({
     language: z.enum(['tr', 'en']).optional().default('tr')
 });
 
+function safeEqual(a: string, b: string): boolean {
+    const bufA = Buffer.from(a, "utf8");
+    const bufB = Buffer.from(b, "utf8");
+    if (bufA.length !== bufB.length) return false;
+    return timingSafeEqual(bufA, bufB);
+}
+
 function isAuthorized(req: Request, session: any): boolean {
     // 1. Check Session Admin Role
-    if (session?.user && (session.user.role === 'ADMIN' || session.user.handle === 'learnaxia')) {
+    if (session?.user && (isAdminUser({ role: session.user.role, email: session.user.email }) || session.user.handle === 'learnaxia')) {
         return true;
     }
 
     // 2. Check Admin Secret Header (CLI / Script / Automation)
     const secretHeader = req.headers.get("x-admin-secret");
+    if (!secretHeader) return false;
+
     const allowedSecrets = [
         process.env.AUTH_SECRET,
         process.env.SYNC_SECRET,
         process.env.CRON_SECRET,
-    ].filter(Boolean);
+    ].filter((s): s is string => Boolean(s && s.length > 0));
 
-    if (secretHeader && allowedSecrets.includes(secretHeader)) {
-        return true;
-    }
-
-    return false;
+    return allowedSecrets.some((secret) => safeEqual(secretHeader, secret));
 }
 
 export async function POST(req: Request) {

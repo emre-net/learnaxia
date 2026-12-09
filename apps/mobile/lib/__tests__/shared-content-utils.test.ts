@@ -8,6 +8,8 @@ import {
     parseRichContentBlocks,
     parseInlineRuns,
     getTierLabel,
+    getTierForScore,
+    getPointsToNextTier,
     BADGE_DEFINITIONS,
 } from '@learnaxia/shared';
 
@@ -161,6 +163,17 @@ describe('Shared Content, Notes, Study & Math Utilities', () => {
             expect(getTierLabel('bronze', 'en')).toBe('Bronze');
             expect(getTierLabel({ key: 'diamond', label: 'Elmas', labelEn: 'Diamond' }, 'en')).toBe('Diamond');
             expect(getTierLabel({ key: 'gold', label: 'Altın', labelEn: 'Gold' }, 'tr')).toBe('Altın');
+        });
+
+        it('computes tier thresholds and remaining points accurately across all 5 tiers', () => {
+            expect(getTierForScore(0).key).toBe('bronze');
+            expect(getTierForScore(499).key).toBe('bronze');
+            expect(getTierForScore(500).key).toBe('silver');
+            expect(getTierForScore(2000).key).toBe('gold');
+            expect(getTierForScore(7500).key).toBe('platinum');
+            expect(getTierForScore(20000).key).toBe('diamond');
+            expect(getPointsToNextTier(499)).toBe(1);
+            expect(getPointsToNextTier(20000)).toBeNull();
         });
 
         it('ensures every BADGE_DEFINITIONS entry includes Turkish and English labels and descriptions', () => {

@@ -23,25 +23,25 @@
   },
   "dependencies": {
     "@radix-ui/react-slot": "1.3.3",
-    "react": "19.0.0",
-    "react-dom": "19.0.0",
-    "react-server-dom-webpack": "19.0.2"
+    "react": "19.0.9",
+    "react-dom": "19.0.9",
+    "react-server-dom-webpack": "19.0.9"
   },
   "overrides": {
     "learnaxia-mobile": {
       "react": "18.3.1",
       "react-dom": "18.3.1",
-      "react-server-dom-webpack": "19.0.2",
+      "react-server-dom-webpack": "19.0.9",
       "tailwindcss": "3.4.16",
       "nativewind": "2.0.11"
     },
     "jest-expo": {
-      "react-server-dom-webpack": "19.0.2"
+      "react-server-dom-webpack": "19.0.9"
     },
-    "next": "^15.2.0",
+    "next": "^15.5.29",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "react-server-dom-webpack": "19.0.2",
+    "react-server-dom-webpack": "19.0.9",
     "prosemirror-view": "1.33.7",
     "zod": "^3.24.1"
   },
@@ -50,9 +50,8 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "autoprefixer": "^10.4.27",
-    "next": "^15.2.0",
+    "next": "^15.5.29",
     "patch-package": "^8.0.1",
-    "railway": "^3.16.0",
     "tailwindcss": "^4.1.0",
     "turbo": "^2.8.20"
   },

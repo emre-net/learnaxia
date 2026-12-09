@@ -1,8 +1,8 @@
 # 🗺️ LearnAxia — Live Platform & Feature State Matrix
 
-Last Updated: 2026-10-22
+Last Updated: 2026-12-08
 
-This live document tracks feature parity and implementation status across the **Web Platform (`apps/web`)** and the **Mobile Application (`apps/mobile`)**.
+This live document tracks feature parity and implementation status across the **Web Platform (`apps/web`)** and the **Mobile Application (`apps/mobile`)** (PostgreSQL hosted on Railway).
 
 ---
 
@@ -10,13 +10,14 @@ This live document tracks feature parity and implementation status across the **
 
 | Feature Module | Shared Contract (`packages/shared`) | Platform Backend (`apps/web/api`) | Web Frontend (`apps/web`) | Mobile App (`apps/mobile`) | Parity Status |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Auth: Register / Login** | ✅ `auth.schema.ts` (Name + Handle + Min 6 pass) | ✅ `/api/mobile/register` & login | ✅ Auth Modal / Pages | ✅ Login Screen + Handle support | 🟢 **In Sync** |
+| **Auth: Register / Login** | ✅ `auth.schema.ts` (Handle required + Login min 6 / Register min 8) | ✅ `/api/mobile/register` & login | ✅ Auth Modal / Pages + Resend Verification | ✅ Login Screen + Handle + Google OAuth | 🟢 **In Sync** |
 | **Question Types (4 Types)**| ✅ `FLASHCARD`, `MC`, `TRUE_FALSE`, `GAP` | ✅ Module CRUD endpoints | ✅ Multi-type study view | ✅ 4 Card Renderers (`MCCard`, `TF`, `Gap`, `Flashcard`) | 🟢 **In Sync** |
 | **Study Module Creator** | ✅ `module.types.ts` | ✅ Create & Edit API | ✅ Full Creator UI | ✅ 4 Soru Tipli Mobil Oluşturucu | 🟢 **In Sync** |
-| **Notes & Rich Content** | ✅ Note domain types | ✅ Note CRUD | ✅ Web Editor (TipTap) | ✅ Native Not Editörü (`notes/[id].tsx`) | 🟢 **In Sync** |
-| **Drawing & Canvas** | ✅ `drawing.types.ts` | ✅ Note Storage | 🟡 Canvas Draft | ✅ Vektör Çizim Tuvali (`DrawingCanvas`) | 🟢 **In Sync** |
+| **Notes & Rich Content** | ✅ Note domain types | ✅ Note CRUD | ✅ Web Editor (BlockNote / TipTap) | ✅ Native Not Editörü (`notes/[id].tsx`) | 🟢 **In Sync** |
+| **Drawing & Canvas** | ✅ `drawing.types.ts` | ✅ Note Storage | ✅ BlockNote + Drawing Sync | ✅ Vektör Çizim Tuvali (`DrawingCanvas`) | 🟢 **In Sync** |
 | **Categories & Explore** | ✅ `categories.ts` | ✅ Categories API | ✅ Explore Page | ✅ Kategori Filtreli Keşfet (`explore.tsx`) | 🟢 **In Sync** |
-| **Offline Synchronization** | ✅ Shared Domain | ✅ Study Log Endpoints | N/A (Web is online) | ✅ Cache & Sync Queue (`OfflineStorageService`) | 🟢 **In Sync** |
+| **Offline Synchronization** | ✅ Shared Domain | ✅ Study Log Endpoints | N/A (Web is online) | ✅ AsyncStorage Cache + Sync Queue (`OfflineStorageService`) + SecureStore Tokens | 🟢 **In Sync** |
+| **Collections & Journeys** | ✅ `tokens.ts` / Study & Journey | ✅ Collections, Journeys, AI Tokens & AdMob SSV | ✅ Collections, AI Learning Journey, Token Wallet | ✅ Collections, Journey Player, Token Banner & Rewarded Ads | 🟢 **In Sync** |
 
 ---
 

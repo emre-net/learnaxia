@@ -42,7 +42,7 @@ c:\lrx\
 * **Kamera:** `expo-camera`
 * **Durum Yönetimi (State):** React Context API (`AuthContext` vb.)
 * **Ağ Bağlantısı:** Axios (`lib/api.ts`)
-* **Yerel Depolama:** `@react-native-async-storage/async-storage`
+* **Yerel Depolama:** `expo-secure-store` (Access & Refresh tokenlar — şifreli güvenli depolama) ve `@react-native-async-storage/async-storage` (çevrimdışı çalışma/not önbelleği ve senkronizasyon kuyruğu)
 
 ### B. Web Uygulaması (`apps/web`)
 * **Framework:** React 19 & Next.js 15
@@ -65,7 +65,8 @@ Eğer bu dokümanı okuyan bir **Yapay Zeka (AI Agent)** iseniz, projede gelişt
 2. **Kamera Bileşeni:** `camera-screen.tsx` içerisinde Expo Camera referansı `React.RefObject<CameraView | null>` olarak tanımlanmıştır. Tip güvenliğine dikkat edin.
 3. **i18n Çeviri Kullanımı:** Arayüz (UI) tasarlarken ASLA doğrudan "Giriş Yap" veya "Log in" gibi hardcoded metinler yazmayın. Mutlaka `useLanguage()` kancasını çağırıp `t('anahtar', currentLang)` sistemini kullanın.
 4. **React Hooks Kuralları:** Tüm ekranlarda, özellikle veri yüklenirken (`if (loading) return...`), React Hook'larının erken dönüşlerden (early returns) **önce** yazıldığından emin olun. Geçmişte `index.tsx` bu yüzden çökmüştür.
-5. **Windows'ta C++ Derlemeleri (Gradle):** `gradle.properties` dosyasında `org.gradle.jvmargs=-Xmx4096m` olarak 4GB ayrılmıştır. Gerekmedikçe bu değeri düşürmeyin, aksi takdirde `expo-modules-core` derlenirken JVM çöker.
-6. **Dosya İsimlendirmeleri ve Linkler:** Bir dosyaya referans verirken her zaman tam yolu (Absolute Path) belirtin ve `[dosya adı](file:///c:/path/to/file)` formatını kullanın.
+5. **Windows'ta C++ Derlemeleri (Gradle):** `apps/mobile/plugins/with-android-build-settings.js` eklentisi sayesinde `expo prebuild` sırasında `gradle.properties` dosyasında `org.gradle.jvmargs=-Xmx4096m` ve `targetSdkVersion=35` korunur. Gerekmedikçe bu değeri düşürmeyin, aksi takdirde `expo-modules-core` derlenirken JVM bellek yetersizliğinden çökebilir.
+6. **Kurulum & Doğrulama:** `npm install` (kök dizin), ardından `npm run dev` (Web/Turbo), `npm run build -w web`, `npm run lint`, `npm test -w learnaxia-mobile` ve `npm run test:e2e -w web`. PostgreSQL veritabanı (`apps/web/prisma/schema.prisma`) Railway üzerinde barındırılır.
+7. **Dosya İsimlendirmeleri ve Linkler:** Bir dosyaya referans verirken göreli repo yolunu veya standart markdown dosya bağlantısını kullanın.
 
 Learnaxia, sadece bir UI uygulaması değil; arkasında AI çalışan yoğun veri tabanlı bir eğitim platformudur. Yazacağınız her bileşende *kullanıcı deneyimini (UX)*, oyunlaştırma hissini ve performans optizimasyonunu (özellikle animasyonlarda `react-native-reanimated` kullanarak) ön planda tutmalısınız.

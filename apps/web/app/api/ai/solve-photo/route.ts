@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 
 import { checkRateLimit } from "@/lib/rate-limit";
+import { isValidImageBuffer } from "@/lib/file/extractor";
 
 export async function POST(req: Request) {
     try {
@@ -54,12 +55,19 @@ export async function POST(req: Request) {
         }
 
         const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+        if (file.size <= 0) {
+            return NextResponse.json({ error: "Görsel dosyası boş." }, { status: 400 });
+        }
         if (file.size > MAX_IMAGE_BYTES) {
             return NextResponse.json({ error: "Görsel boyutu en fazla 10MB olabilir." }, { status: 413 });
         }
 
         const bytes = await file.arrayBuffer();
         const buffer = Buffer.from(bytes);
+
+        if (!isValidImageBuffer(buffer)) {
+            return NextResponse.json({ error: "Geçersiz veya bozuk görsel dosyası." }, { status: 400 });
+        }
 
         // Process Request
         let result;

@@ -11,8 +11,8 @@ import { z } from "zod";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 const GenerateNoteSchema = z.object({
-    text: z.string().min(10),
-    title: z.string().optional(),
+    text: z.string().trim().min(10).max(30000),
+    title: z.string().trim().max(200).optional(),
     language: z.string().default("tr"),
 });
 
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
         }
         const authedUserId: string = userId;
 
-        const body = await req.json();
+        const body = await req.json().catch(() => null);
         const { text, title, language } = GenerateNoteSchema.parse(body);
 
         // S6: Rate limit — saatte 10 AI isteği

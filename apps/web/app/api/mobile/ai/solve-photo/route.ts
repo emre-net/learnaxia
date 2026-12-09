@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { getMobileUser } from '@/lib/auth/mobile-jwt';
 import { AIService } from '@/domains/ai/ai.service';
 import { AIError } from '@/domains/ai/ai.interface';
+import { isValidImageBuffer } from '@/lib/file/extractor';
 import { InsufficientTokensError, insufficientTokensResponse, withTokenCharge } from '@/domains/token/token.service';
 import { checkRateLimit } from '@/lib/rate-limit';
 
@@ -36,12 +37,18 @@ export async function POST(req: Request) {
         }
 
         const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+        if (file.size <= 0) {
+            return NextResponse.json({ message: 'Empty image file.' }, { status: 400 });
+        }
         if (file.size > MAX_FILE_SIZE) {
             return NextResponse.json({ message: 'File is too large (max 10MB)' }, { status: 413 });
         }
 
         const bytes = await file.arrayBuffer();
         const buffer = Buffer.from(bytes);
+        if (!isValidImageBuffer(buffer)) {
+            return NextResponse.json({ message: 'Geçersiz veya bozuk görsel dosyası.' }, { status: 400 });
+        }
 
         const dbUser = await prisma.user.findUnique({ where: { id: user.id } });
         const language = dbUser?.language || "tr";

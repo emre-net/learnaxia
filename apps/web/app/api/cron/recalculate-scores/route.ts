@@ -77,11 +77,17 @@ async function handleRecalculate(req: Request) {
 
         console.info(`[Cron] Done. Processed: ${processed}, Failed: ${failed}`);
 
+        // Clean up rate-limit windows expired more than 24h ago
+        const deletedRateLimits = await prisma.apiRateLimit.deleteMany({
+            where: { resetAt: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+        }).catch(() => ({ count: 0 }));
+
         return NextResponse.json({
             ok: true,
             period: yesterdayPeriod.toISOString().slice(0, 7),
             usersProcessed: processed,
             usersFailed: failed,
+            expiredRateLimitsCleaned: deletedRateLimits.count,
         });
     } catch (error) {
         console.error("[Cron] recalculate-scores failed:", error);

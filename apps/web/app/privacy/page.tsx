@@ -135,8 +135,12 @@ export default function PrivacyPage() {
                                     <span className="text-sm ml-2">— E-posta bildirimleri ve şifre sıfırlama için.</span>
                                 </div>
                                 <div>
+                                    <strong className="text-foreground">Google AdMob</strong>
+                                    <span className="text-sm ml-2">— Mobil uygulamada yalnızca kullanıcının isteğe bağlı olarak bonus AI jetonu kazanmak için başlattığı ödüllü reklamlar ve sunucu taraflı (SSV) doğrulama için (kişiselleştirilmemiş reklam modu etkinleştirilerek kullanılır).</span>
+                                </div>
+                                <div>
                                     <strong className="text-foreground">Railway</strong>
-                                    <span className="text-sm ml-2">— Veritabanı hosting (PostgreSQL).</span>
+                                    <span className="text-sm ml-2">— Web sunucusu ve veritabanı hosting (PostgreSQL).</span>
                                 </div>
                             </div>
                             <p className="mt-3 text-sm">
@@ -156,14 +160,15 @@ export default function PrivacyPage() {
                         </section>
 
                         <section>
-                            <h2 className="text-2xl font-bold text-foreground mb-4">9. Çerezler (Cookies)</h2>
-                            <p className="mb-3">Platformumuz yalnızca işlevsel çerezler kullanmaktadır:</p>
+                            <h2 className="text-2xl font-bold text-foreground mb-4">9. Çerezler ve Mobil Reklam Tanımlayıcıları</h2>
+                            <p className="mb-3">Web platformumuz yalnızca işlevsel çerezler kullanmaktadır:</p>
                             <ul className="list-disc list-inside space-y-1">
                                 <li><strong>Oturum çerezi:</strong> Güvenli girişi sürdürmek için zorunludur</li>
                                 <li><strong>Dil tercihi:</strong> Seçtiğiniz arayüz dilini kaydeder</li>
                             </ul>
                             <p className="mt-3">
-                                Analitik veya reklam amacıyla üçüncü taraf çerez kullanılmamaktadır.
+                                Web platformunda analitik veya reklam amacıyla üçüncü taraf çerez kullanılmamaktadır.
+                                Mobil uygulamada temel eğitim deneyimi tamamen reklamsızdır; yalnızca isteğe bağlı ödüllü video reklam izlendiğinde Google AdMob SDK temel teknik reklam sunum verilerini işleyebilir.
                                 Tarayıcı ayarlarınızdan çerezleri engelleyebilirsiniz, ancak bu durumda oturum açma özelliği çalışmaz.
                             </p>
                         </section>

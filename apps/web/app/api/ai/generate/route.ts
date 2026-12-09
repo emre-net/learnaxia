@@ -10,7 +10,7 @@ import { z } from "zod";
 import prisma from "@/lib/prisma";
 
 const GenerateSchema = z.object({
-    topic: z.string().min(3),
+    topic: z.string().trim().min(3).max(30000),
     types: z.array(z.enum(['FLASHCARD', 'MC', 'GAP', 'TRUE_FALSE', 'TF'])).default(['FLASHCARD', 'MC', 'GAP', 'TRUE_FALSE']),
     count: z.number().min(-1).max(30).default(5),
     focusMode: z.enum(['detailed', 'summary', 'key_concepts', 'auto']).optional()
@@ -49,7 +49,7 @@ export async function POST(req: Request) {
             }, { status: 429 });
         }
 
-        const body = await req.json();
+        const body = await req.json().catch(() => null);
         const { topic, types, count, focusMode } = GenerateSchema.parse(body);
 
         // 1. Process Request
