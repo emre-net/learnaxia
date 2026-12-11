@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Menu, ArrowRight } from "lucide-react";
+import { Menu } from "lucide-react";
 import { useScroll, useMotionValueEvent } from "framer-motion";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -19,55 +19,55 @@ export function Navbar() {
 
     return (
         <header
-            className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+            className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-200 border-b ${
                 scrolled
-                    ? "bg-zinc-950/85 backdrop-blur-md border-b border-zinc-800/80 py-3 shadow-lg shadow-black/20"
-                    : "bg-transparent py-5"
+                    ? "bg-[#0B1220]/95 backdrop-blur-md border-slate-800 py-3"
+                    : "bg-[#0B1220]/70 backdrop-blur-sm border-slate-800/50 py-4"
             }`}
         >
-            <div className="container mx-auto px-4 md:px-6 flex items-center justify-between">
+            <div className="container mx-auto px-4 md:px-6 max-w-6xl flex items-center justify-between">
                 {/* Brand Logo & Wordmark */}
                 <Link className="flex items-center gap-2.5 group" href="/">
                     <Image
                         src="/logo.png"
                         alt="Learnaxia Logo"
-                        width={36}
-                        height={36}
-                        className="h-8 w-8 object-contain shrink-0 transition-transform group-hover:scale-105"
+                        width={32}
+                        height={32}
+                        className="h-7 w-7 object-contain shrink-0"
                     />
-                    <span className="text-lg font-bold tracking-tight text-zinc-100 group-hover:text-white transition-colors">
+                    <span className="text-base font-bold tracking-tight text-slate-100 group-hover:text-white transition-colors">
                         Learnaxia
                     </span>
                 </Link>
 
                 {/* Desktop Navigation Links */}
-                <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-400">
+                <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
                     <Link
-                        className="hover:text-zinc-100 transition-colors"
+                        className="hover:text-white transition-colors"
                         href="/#how-it-works"
                     >
                         Nasıl Çalışır?
                     </Link>
                     <Link
-                        className="hover:text-zinc-100 transition-colors"
+                        className="hover:text-white transition-colors"
                         href="/#features"
                     >
                         Özellikler
                     </Link>
                     <Link
-                        className="hover:text-zinc-100 transition-colors"
+                        className="hover:text-white transition-colors"
                         href="/#methodology"
                     >
                         Metodoloji
                     </Link>
                     <Link
-                        className="hover:text-zinc-100 transition-colors"
+                        className="hover:text-white transition-colors"
                         href="/about"
                     >
                         Hakkımızda
                     </Link>
                     <Link
-                        className="hover:text-zinc-100 transition-colors"
+                        className="hover:text-white transition-colors"
                         href="/contact"
                     >
                         İletişim
@@ -75,18 +75,18 @@ export function Navbar() {
                 </nav>
 
                 {/* Desktop CTA Action Buttons */}
-                <div className="hidden md:flex items-center gap-3">
+                <div className="hidden md:flex items-center gap-2.5">
                     <Button
                         variant="ghost"
                         size="sm"
                         asChild
-                        className="text-zinc-300 hover:text-white hover:bg-zinc-800/60 font-medium"
+                        className="rounded-[2px] text-slate-300 hover:text-white hover:bg-slate-800/70 font-medium"
                     >
                         <Link href="/login">Giriş Yap</Link>
                     </Button>
                     <Button
                         size="sm"
-                        className="bg-sky-500 hover:bg-sky-400 text-zinc-950 font-semibold px-4 rounded-lg shadow-sm transition-all active:scale-95"
+                        className="rounded-[2px] bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold px-4 transition-colors"
                         asChild
                     >
                         <Link href="/login?tab=register">
@@ -102,46 +102,47 @@ export function Navbar() {
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                className="text-zinc-300 hover:text-white hover:bg-zinc-900"
+                                aria-label="Menüyü aç"
+                                className="rounded-[2px] text-slate-200 hover:text-white hover:bg-slate-800"
                             >
                                 <Menu className="h-5 w-5" />
                             </Button>
                         </SheetTrigger>
                         <SheetContent
                             side="right"
-                            className="bg-zinc-950 border-zinc-800 text-zinc-100 flex flex-col justify-between pt-14 pb-8"
+                            className="bg-[#0B1220] border-slate-800 text-slate-100 flex flex-col justify-between pt-14 pb-8"
                         >
-                            <div className="flex flex-col gap-6">
+                            <div className="flex flex-col gap-5">
                                 <Link
-                                    className="text-base font-medium text-zinc-300 hover:text-white transition-colors"
+                                    className="text-base font-medium text-slate-300 hover:text-white transition-colors"
                                     href="/#how-it-works"
                                     onClick={() => setIsOpen(false)}
                                 >
                                     Nasıl Çalışır?
                                 </Link>
                                 <Link
-                                    className="text-base font-medium text-zinc-300 hover:text-white transition-colors"
+                                    className="text-base font-medium text-slate-300 hover:text-white transition-colors"
                                     href="/#features"
                                     onClick={() => setIsOpen(false)}
                                 >
                                     Özellikler
                                 </Link>
                                 <Link
-                                    className="text-base font-medium text-zinc-300 hover:text-white transition-colors"
+                                    className="text-base font-medium text-slate-300 hover:text-white transition-colors"
                                     href="/#methodology"
                                     onClick={() => setIsOpen(false)}
                                 >
                                     Metodoloji
                                 </Link>
                                 <Link
-                                    className="text-base font-medium text-zinc-300 hover:text-white transition-colors"
+                                    className="text-base font-medium text-slate-300 hover:text-white transition-colors"
                                     href="/about"
                                     onClick={() => setIsOpen(false)}
                                 >
                                     Hakkımızda
                                 </Link>
                                 <Link
-                                    className="text-base font-medium text-zinc-300 hover:text-white transition-colors"
+                                    className="text-base font-medium text-slate-300 hover:text-white transition-colors"
                                     href="/contact"
                                     onClick={() => setIsOpen(false)}
                                 >
@@ -149,11 +150,11 @@ export function Navbar() {
                                 </Link>
                             </div>
 
-                            <div className="flex flex-col gap-3 pt-6 border-t border-zinc-800">
+                            <div className="flex flex-col gap-3 pt-6 border-t border-slate-800">
                                 <Button
                                     variant="outline"
                                     asChild
-                                    className="w-full border-zinc-800 bg-zinc-900 text-zinc-200"
+                                    className="w-full rounded-[2px] border-slate-700 bg-slate-900/60 text-slate-200 hover:bg-slate-800"
                                 >
                                     <Link href="/login" onClick={() => setIsOpen(false)}>
                                         Giriş Yap
@@ -161,7 +162,7 @@ export function Navbar() {
                                 </Button>
                                 <Button
                                     asChild
-                                    className="w-full bg-sky-500 hover:bg-sky-400 text-zinc-950 font-semibold"
+                                    className="w-full rounded-[2px] bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold"
                                 >
                                     <Link href="/login?tab=register" onClick={() => setIsOpen(false)}>
                                         Ücretsiz Başla

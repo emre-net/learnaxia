@@ -3,7 +3,7 @@ import Image from "next/image";
 
 export function Footer() {
     return (
-        <footer className="border-t border-zinc-900 bg-zinc-950 text-zinc-400 py-16">
+        <footer className="border-t border-zinc-900 bg-[#09090B] text-zinc-400 py-14">
             <div className="container mx-auto px-4 md:px-6 max-w-6xl">
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-10 mb-12">
                     {/* Brand Column */}
@@ -21,12 +21,8 @@ export function Footer() {
                             </span>
                         </Link>
                         <p className="text-xs text-zinc-500 leading-relaxed font-normal">
-                            Ezber yükünü ortadan kaldıran, bilişsel bilim ve aralıklı tekrar (SM-2) destekli yeni nesil öğrenme ekosistemi.
+                            Not alma, soru üretimi, görsel çözüm ve aralıklı tekrar (SM-2) araçlarını tek hesapta birleştiren öğrenme platformu.
                         </p>
-                        <div className="flex items-center gap-2 pt-1 text-xs text-zinc-500">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                            <span>Tüm Sistemler Çevrimiçi</span>
-                        </div>
                     </div>
 
                     {/* Platform Links */}
@@ -42,7 +38,7 @@ export function Footer() {
                             </li>
                             <li>
                                 <Link href="/#features" className="hover:text-zinc-200 transition-colors">
-                                    Özellikler & Atölyeler
+                                    Özellikler &amp; Atölyeler
                                 </Link>
                             </li>
                             <li>
@@ -61,17 +57,17 @@ export function Footer() {
                     {/* Company & Legal */}
                     <div className="space-y-3 text-xs">
                         <h4 className="font-semibold text-zinc-200 uppercase tracking-wider font-mono">
-                            Kurumsal & Yasal
+                            Kurumsal &amp; Yasal
                         </h4>
                         <ul className="space-y-2">
                             <li>
                                 <Link href="/about" className="hover:text-zinc-200 transition-colors">
-                                    Hakkımızda & Hikayemiz
+                                    Hakkımızda &amp; Hikayemiz
                                 </Link>
                             </li>
                             <li>
                                 <Link href="/contact" className="hover:text-zinc-200 transition-colors">
-                                    İletişim & Destek
+                                    İletişim &amp; Destek
                                 </Link>
                             </li>
                             <li>
@@ -104,18 +100,20 @@ export function Footer() {
                                 </Link>
                             </li>
                             <li>
-                                <span className="text-zinc-500">Android & iOS Uygulaması (Expo)</span>
+                                <Link href="/pricing" className="hover:text-zinc-200 transition-colors">
+                                    Ücretsiz Kullanım &amp; AI Jetonları
+                                </Link>
                             </li>
                             <li>
-                                <span className="text-zinc-500">PostgreSQL & Cloud Bulut Altyapısı</span>
+                                <span className="text-zinc-500">Web &amp; Android Uygulaması</span>
                             </li>
                         </ul>
                     </div>
                 </div>
 
-                <div className="pt-8 border-t border-zinc-900 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-600">
+                <div className="pt-8 border-t border-zinc-900 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
                     <p>© {new Date().getFullYear()} Learnaxia. Tüm hakları saklıdır.</p>
-                    <p className="font-mono text-[11px]">Öğrenmenin En Akıllı ve Kalıcı Yolu.</p>
+                    <p className="font-mono text-[11px] text-zinc-600">learnaxia.com</p>
                 </div>
             </div>
         </footer>
